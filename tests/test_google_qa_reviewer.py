@@ -197,5 +197,16 @@ class QAPrepareTests(anthropic_fixtures.ReviewerPrepareTests):
     test_reviewer_prices_are_required_and_bounded = None
 
 
+class GoogleKeyFormatTests(unittest.TestCase):
+    def test_classic_and_new_google_key_formats_are_accepted(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('owner_g', ROOT / 'scripts' / 'run_owner_attempt.py')
+        owner = importlib.util.module_from_spec(spec); spec.loader.exec_module(owner)
+        for key in ('AIza' + 'a' * 35, 'AQ.' + 'Ab8RN6' + 'x' * 40):
+            self.assertTrue(owner.GOOGLE_KEY.fullmatch(key), key[:4])
+        for key in ('sk-proj-' + 'a' * 40, 'sk-ant-api03-' + 'b' * 40, 'AQ.short', 'AQ.' + 'x' * 30 + ' y'):
+            self.assertFalse(owner.GOOGLE_KEY.fullmatch(key), key[:6])
+
+
 if __name__ == '__main__':
     unittest.main()
