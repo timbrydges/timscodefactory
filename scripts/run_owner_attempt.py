@@ -33,7 +33,8 @@ _spec.loader.exec_module(prepare_module)
 PINNED_MANIFEST = 'sha256:72afb0498ff1d0a248324ef1d13686ab052363f28377bfcdbd42426d703e6db3'
 KEY = re.compile(r'sk-(?!ant-)[A-Za-z0-9_\-]{16,512}')
 ANTHROPIC_KEY = re.compile(r'sk-ant-[A-Za-z0-9_\-]{16,512}')
-GOOGLE_KEY = re.compile(r'AIza[0-9A-Za-z_\-]{30,60}')
+# Classic AIza... keys and Google's newer AQ.-prefixed API keys.
+GOOGLE_KEY = re.compile(r'AIza[0-9A-Za-z_\-]{30,60}|AQ\.[0-9A-Za-z_\-.]{20,200}')
 STAGES = ('builder', 'reviewer', 'qa', 'repair_builder', 'repair_reviewer', 'repair_qa',
           'repair2_builder', 'repair2_reviewer', 'repair2_qa')
 
@@ -230,7 +231,7 @@ def load_qa_key(ops):
         key = ops.read_clipboard().strip()
         ops.clear_clipboard()
     if not GOOGLE_KEY.fullmatch(key):
-        raise ValueError('clipboard did not hold a Google API key (expected AIza...); nothing was run')
+        raise ValueError('clipboard did not hold a Google API key (expected AIza... or AQ....); nothing was run')
     return key
 
 
