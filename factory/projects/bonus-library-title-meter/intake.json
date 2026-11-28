@@ -1,0 +1,156 @@
+{
+  "approved_by": "tim_brydges",
+  "contract_digest": "sha256:859a83cd1ff8dac341499683ba2d5d46bf43c24820a839ba781c83501048d80c",
+  "idea": {
+    "acceptance": [
+      {
+        "module": "src/lib/title-meter.ts",
+        "names": [
+          "TITLE_MAX_LENGTH",
+          "describeTitle"
+        ],
+        "type": "exports"
+      },
+      {
+        "args": [
+          ""
+        ],
+        "expect": "0 / 160 characters",
+        "function": "describeTitle",
+        "module": "src/lib/title-meter.ts",
+        "type": "returns"
+      },
+      {
+        "args": [
+          "Bonus Guide"
+        ],
+        "expect": "11 / 160 characters",
+        "function": "describeTitle",
+        "module": "src/lib/title-meter.ts",
+        "type": "returns"
+      },
+      {
+        "args": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ],
+        "expect": "160 / 160 characters",
+        "function": "describeTitle",
+        "module": "src/lib/title-meter.ts",
+        "type": "returns"
+      },
+      {
+        "path": "src/lib/title-meter.ts",
+        "text": "import ",
+        "type": "source_excludes"
+      },
+      {
+        "path": "src/app/dashboard/draft-review.tsx",
+        "text": "import { describeTitle } from \"@/lib/title-meter\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/draft-review.tsx",
+        "text": "<p className=\"title-meter\" aria-live=\"polite\">{describeTitle(title)}</p>",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/draft-review.tsx",
+        "text": "<p className=\"description-meter\" aria-live=\"polite\">{describeDescription(description)}</p>",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/draft-review.tsx",
+        "text": "Save review",
+        "type": "source_contains"
+      }
+    ],
+    "allowed_paths": [
+      "src/lib/title-meter.ts",
+      "src/app/dashboard/draft-review.tsx",
+      "tests/title-meter.test.mjs"
+    ],
+    "builder_test": "tests/title-meter.test.mjs",
+    "idea_id": "title-meter",
+    "input_class": "large",
+    "model": "gpt-6.1-terra",
+    "objective": "Show a live character count under the title box in the draft review so the owner can see how close a title is to the 160-character limit.",
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/description-meter.acceptance.test.mjs",
+      "tests/factory-acceptance/reading-time.acceptance.test.mjs",
+      "tests/factory-acceptance/library-title-button.acceptance.test.mjs",
+      "tests/factory-acceptance/ai-cover-ui.acceptance.test.mjs",
+      "tests/factory-acceptance/ai-cover-preview.acceptance.test.mjs"
+    ],
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Create src/lib/title-meter.ts with no imports. Export const TITLE_MAX_LENGTH = 160.",
+      "Export function describeTitle(title: string): string returning `${title.length} / ${TITLE_MAX_LENGTH} characters` (title.length, to match the input's maxLength counting).",
+      "In src/app/dashboard/draft-review.tsx add import { describeTitle } from \"@/lib/title-meter\"; and directly after the \"Reviewed title\" input (before the \"Use suggested title\" button) render <p className=\"title-meter\" aria-live=\"polite\">{describeTitle(title)}</p>. It reads the title being edited and saves nothing; change nothing else.",
+      "Use anchored edits for draft-review.tsx. Plain TypeScript in the lib file (it runs under node --experimental-strip-types): no JSX, no path aliases."
+    ],
+    "source_file_bytes": {
+      "src/app/dashboard/draft-review.tsx": 9662
+    },
+    "source_manifest_digest": "sha256:4c88e641dd6ec911267e4c1140e98e9e6c4dd7c45d9e8786342ec3ebc38fe53e",
+    "target_commit": "1f18ddbd3a650e291495e74618cf3d8ab0c785c3"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "APPROVED",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-title-meter, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\nimport * as m0 from \"../../src/lib/title-meter.ts\";\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/lib/title-meter.ts exports TITLE_MAX_LENGTH, describeTitle\", async () => {\n  assert.notEqual(m0[\"TITLE_MAX_LENGTH\"], undefined, \"TITLE_MAX_LENGTH\");\n  assert.notEqual(m0[\"describeTitle\"], undefined, \"describeTitle\");\n});\n\ntest(\"2. describeTitle(\\\"\\\") returns \\\"0 / 160 characters\\\"\", async () => {\n  assert.equal(typeof m0.describeTitle, 'function');\n  assert.deepEqual(await m0.describeTitle(...[\"\"]), \"0 / 160 characters\");\n});\n\ntest(\"3. describeTitle(\\\"Bonus Guide\\\") returns \\\"11 / 160 characters\\\"\", async () => {\n  assert.equal(typeof m0.describeTitle, 'function');\n  assert.deepEqual(await m0.describeTitle(...[\"Bonus Guide\"]), \"11 / 160 characters\");\n});\n\ntest(\"4. describeTitle(\\\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\\") returns \\\"160 / 160 characters\\\"\", async () => {\n  assert.equal(typeof m0.describeTitle, 'function');\n  assert.deepEqual(await m0.describeTitle(...[\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]), \"160 / 160 characters\");\n});\n\ntest(\"5. src/lib/title-meter.ts does not contain \\\"import \\\"\", async () => {\n  assert.equal(source(\"src/lib/title-meter.ts\").includes(\"import \"), false);\n});\n\ntest(\"6. src/app/dashboard/draft-review.tsx contains \\\"import { describeTitle } from \\\\\\\"@/lib/title-meter\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/draft-review.tsx\").includes(\"import { describeTitle } from \\\"@/lib/title-meter\\\"\"));\n});\n\ntest(\"7. src/app/dashboard/draft-review.tsx contains \\\"<p className=\\\\\\\"title-meter\\\\\\\" aria-live=\\\\\\\"polite\\\\\\\">{describeTitle(title)}</p>\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/draft-review.tsx\").includes(\"<p className=\\\"title-meter\\\" aria-live=\\\"polite\\\">{describeTitle(title)}</p>\"));\n});\n\ntest(\"8. src/app/dashboard/draft-review.tsx contains \\\"<p className=\\\\\\\"description-meter\\\\\\\" aria-live=\\\\\\\"polite\\\\\\\">{describeDescription(description)}</p>\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/draft-review.tsx\").includes(\"<p className=\\\"description-meter\\\" aria-live=\\\"polite\\\">{describeDescription(description)}</p>\"));\n});\n\ntest(\"9. src/app/dashboard/draft-review.tsx contains \\\"Save review\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/draft-review.tsx\").includes(\"Save review\"));\n});\n",
+        "path": "tests/factory-acceptance/title-meter.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "src/lib/title-meter.ts",
+      "src/app/dashboard/draft-review.tsx",
+      "tests/title-meter.test.mjs"
+    ],
+    "builder_test_path": "tests/title-meter.test.mjs",
+    "constraints": [
+      "No schema migrations",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "large",
+    "intake_id": "title-meter",
+    "model": "gpt-6.1-terra",
+    "objective": "Show a live character count under the title box in the draft review so the owner can see how close a title is to the 160-character limit.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/description-meter.acceptance.test.mjs",
+      "tests/factory-acceptance/reading-time.acceptance.test.mjs",
+      "tests/factory-acceptance/library-title-button.acceptance.test.mjs",
+      "tests/factory-acceptance/ai-cover-ui.acceptance.test.mjs",
+      "tests/factory-acceptance/ai-cover-preview.acceptance.test.mjs"
+    ],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Create src/lib/title-meter.ts with no imports. Export const TITLE_MAX_LENGTH = 160.",
+      "Export function describeTitle(title: string): string returning `${title.length} / ${TITLE_MAX_LENGTH} characters` (title.length, to match the input's maxLength counting).",
+      "In src/app/dashboard/draft-review.tsx add import { describeTitle } from \"@/lib/title-meter\"; and directly after the \"Reviewed title\" input (before the \"Use suggested title\" button) render <p className=\"title-meter\" aria-live=\"polite\">{describeTitle(title)}</p>. It reads the title being edited and saves nothing; change nothing else.",
+      "Use anchored edits for draft-review.tsx. Plain TypeScript in the lib file (it runs under node --experimental-strip-types): no JSX, no path aliases.",
+      "Write regression tests in tests/title-meter.test.mjs; the Factory-owned tests in tests/factory-acceptance/title-meter.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {
+      "src/app/dashboard/draft-review.tsx": 9662
+    },
+    "source_manifest_digest": "sha256:4c88e641dd6ec911267e4c1140e98e9e6c4dd7c45d9e8786342ec3ebc38fe53e",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "1f18ddbd3a650e291495e74618cf3d8ab0c785c3",
+    "task_id": "bonus-library-title-meter"
+  }
+}
