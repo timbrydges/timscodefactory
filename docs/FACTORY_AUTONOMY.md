@@ -87,6 +87,11 @@ First live use: title-meter-001 (2026-11-29), with OpenAI builder, Anthropic Ins
   (library modules first, wiring last) and orders tasks topologically; tasks
   sharing a file are sequenced. `next_ready` releases a task only after its
   dependencies have merged, pinned to the new main commit and manifest.
+- `scripts/feature_pipeline.py advance --feature <id> --repo <clone>` runs that
+  loop: it fetches main, treats a task as merged once its Factory-owned
+  acceptance test is on main, and drafts every newly ready task pinned to the
+  current commit and manifest as PENDING_APPROVAL, printing each approval
+  phrase. It never approves, runs or spends.
 
 ### Unattended runs (prepared, switched off)
 
