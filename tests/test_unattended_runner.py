@@ -123,6 +123,18 @@ class RunnerTests(unittest.TestCase):
                               run=lambda *a, **k: type('R', (), {'stdout': ''})())
         self.assertEqual(result['status'], 'READY', result)
 
+    def test_tasks_with_an_approved_attempt_are_never_rebuilt(self):
+        self.write(activation(tasks=['bonus-library-bulk-covers', 'bonus-library-library-archive']))
+        (self.root / 'dev-results').mkdir()
+        (self.root / 'dev-results' / 'bulk-covers-001.json').write_text(
+            json.dumps({'outcome': {'status': 'TICK_COMPLETED'}}))
+        (self.root / 'dev-results' / 'library-archive-001.json').write_text(
+            json.dumps({'outcome': {'status': 'STOPPED'}}))
+        result = runner.run_once(self.root, env=ENV, now=NOW, invoke=self.invoke())
+        self.assertEqual(result['results'][0], {'task': 'bonus-library-bulk-covers', 'status': 'ALREADY_DELIVERED'})
+        self.assertEqual(len(self.calls), 1)
+        self.assertIn('bonus-library-library-archive', self.calls[0][0])
+
     def test_non_interactive_owner_run_never_prompts(self):
         ops = owner.HostOps()
         ops.interactive = False
