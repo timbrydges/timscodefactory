@@ -279,12 +279,17 @@ class FailedChecksRepairTests(unittest.TestCase):
             def take(self, request, receipt):
                 self.taken.append(receipt.exit_code)
                 from types import SimpleNamespace
-                return SimpleNamespace(stdout_excerpt='page.tsx 39:15 error Unexpected any', stderr_excerpt='')
+                tap = ('# Subtest: editor saves bonuses\nnot ok 3 - editor saves bonuses\n  ---\n'
+                       "  error: 'Expected values to be strictly equal'\n  expected: 2\n  actual: 1\n"
+                       '  location: tests/factory-acceptance/editor.test.mjs:41:5\n  ...\n')
+                return SimpleNamespace(stdout_excerpt=tap + 'ok 4 - other\n' * 200 + '# fail 1\n',
+                                       stderr_excerpt='page.tsx 39:15 error Unexpected any')
         self.diagnostics = Diagnostics()
         base.verdicts = ['APPROVE']
         r = base.runner
         r.sandbox_for = lambda candidate: Sandbox()
         r.diagnostics = self.diagnostics
+        r.repair_edits_input_limit = 100000
 
     def test_failed_checks_feed_one_repair_then_review(self):
         result = self.base.tick()
@@ -293,7 +298,33 @@ class FailedChecksRepairTests(unittest.TestCase):
         finding = self.base.repair_turns[0]['repair']['review_findings'][0]
         self.assertIn('TESTS_FAILED, exit code 1', finding)
         self.assertIn('Unexpected any', finding)
+        # The tail alone is the summary; the failing subtest and assertion are sent too.
+        findings = self.base.repair_turns[0]['repair']['review_findings']
+        detail = '\n'.join(findings[1:])
+        self.assertNotIn('editor saves bonuses', finding)
+        for text in ('not ok 3 - editor saves bonuses', 'expected: 2', 'actual: 1', 'editor.test.mjs:41:5'):
+            self.assertIn(text, detail)
+        self.assertNotIn('ok 4 - other', detail)
+        # The rejected edits are resent so the builder can see what failed.
+        repair = self.base.repair_turns[0]['repair']
+        self.assertTrue(repair['rejected_edits'])
+        self.assertIn('repository checks', repair['instruction'])
         self.assertEqual(self.base.artifacts[0]['first_round']['result']['status'], 'TESTS_FAILED')
+
+    def test_rejected_edits_are_left_out_when_they_would_exceed_the_request_limit(self):
+        self.base.runner.repair_edits_input_limit = 10
+        self.base.tick()
+        repair = self.base.repair_turns[0]['repair']
+        self.assertNotIn('rejected_edits', repair)
+        self.assertTrue(repair['rejected_decision_digest'])
+
+    def test_host_derives_the_limit_from_the_builder_request_cap(self):
+        from types import SimpleNamespace
+        from factory_runtime.development_host import repair_edits_input_limit
+        self.assertIsNone(repair_edits_input_limit(object()))
+        small = repair_edits_input_limit(SimpleNamespace(policy=SimpleNamespace(max_request_bytes=42020)))
+        large = repair_edits_input_limit(SimpleNamespace(policy=SimpleNamespace(max_request_bytes=96000)))
+        self.assertTrue(0 < small < large < 96000)
 
     def test_checks_failing_again_stop_without_second_repair(self):
         self.exit_codes = [1, 1]
