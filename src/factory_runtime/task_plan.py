@@ -31,6 +31,13 @@ PIN_FIELDS = ('target_commit', 'source_manifest_digest')
 PLACEHOLDER = {'target_commit': '0' * 40, 'source_manifest_digest': 'sha256:' + '0' * 64}
 
 
+def _with_placeholder_hashes(idea):
+    """Reference hashes are only known at a pinned commit; plan with placeholders until then."""
+    if idea.get('reference_paths') and 'reference_sha256' not in idea:
+        idea['reference_sha256'] = {p: '0' * 64 for p in idea['reference_paths']}
+    return idea
+
+
 class PlanError(ValueError):
     """The feature cannot be planned without a human decision."""
 
@@ -38,6 +45,7 @@ class PlanError(ValueError):
 def estimated_request_bytes(idea):
     sizes = idea.get('source_file_bytes', {})
     changed = sum(sizes.get(p, 0) * GROWTH + (0 if p in sizes else NEW_FILE) for p in idea['allowed_paths'])
+    changed += sum(sizes.get(p, 0) for p in idea.get('reference_paths', []))  # Shown once, never changed.
     spec = len(json.dumps(idea, separators=(',', ':'))) + 1500 * len(idea['acceptance'])
     return int((spec + changed * (1 + ESCAPING) + OVERHEAD) * SLACK + len(op._instructions('task_review'))
                + len(json.dumps(op._decision_schema('task_review'))))
@@ -131,7 +139,7 @@ def plan(feature):
         raise PlanError('feature id and one to twenty ideas required')
     tasks, last_part = [], {}
     for raw in feature['ideas']:
-        idea = dict(copy.deepcopy(raw), repository=feature['repository'], **PLACEHOLDER)
+        idea = _with_placeholder_hashes(dict(copy.deepcopy(raw), repository=feature['repository'], **PLACEHOLDER))
         validate_idea(idea)  # Same schema as intake; pins are filled in later.
         parts = split(idea)
         last_part[idea['idea_id']] = parts[-1]['idea_id']
@@ -146,6 +154,8 @@ def plan(feature):
             by_id[task_id]['depends_on'] = deps[task_id]
         for field in PIN_FIELDS:
             by_id[task_id].pop(field)
+        if all(h == '0' * 64 for h in by_id[task_id].get('reference_sha256', {}).values()):
+            by_id[task_id].pop('reference_sha256', None)
     return {'feature_id': feature['feature_id'], 'repository': feature['repository'],
             'order': sequence, 'tasks': [by_id[t] for t in sequence]}
 
@@ -157,7 +167,7 @@ def next_ready(feature_plan, *, merged, main_commit, manifest_digest):
     for task in feature_plan['tasks']:
         if task['idea_id'] in merged or not set(task.get('depends_on', [])) <= merged:
             continue
-        idea = dict(copy.deepcopy(task), repository=feature_plan['repository'],
-                    target_commit=main_commit, source_manifest_digest=manifest_digest)
+        idea = _with_placeholder_hashes(dict(copy.deepcopy(task), repository=feature_plan['repository'],
+                    target_commit=main_commit, source_manifest_digest=manifest_digest))
         ready.append(validate_idea(idea))
     return ready

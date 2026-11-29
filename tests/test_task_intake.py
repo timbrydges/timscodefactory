@@ -234,5 +234,51 @@ class MigrationIdeaTests(unittest.TestCase):
                 self.assertEqual(run.returncode != 0, fails, run.stdout[-1500:])
 
 
+class ReferencePathTests(unittest.TestCase):
+    REF = 'src/lib/library-title.ts'
+    CONTENT = 'export const x = 1;\n'
+
+    def idea(self, **overrides):
+        import hashlib
+        idea = {**copy.deepcopy(IDEA), 'reference_paths': [self.REF],
+                'reference_sha256': {self.REF: hashlib.sha256(self.CONTENT.encode()).hexdigest()}}
+        idea.update(overrides)
+        return idea
+
+    def test_references_are_shown_but_never_required_and_must_stay_unchanged(self):
+        task = task_intake.draft(self.idea())['task']
+        self.assertIn(self.REF, task['allowed_paths'])
+        self.assertEqual(task['reference_paths'], [self.REF])
+        self.assertTrue(any('do not change' in r for r in task['requirements']))
+        from factory_runtime.development_composition import _intake_profile
+        required, _ = _intake_profile(task, {'reviewer_model_id': task['reviewer_model'], 'qa_model_id': task['qa_model']})
+        self.assertNotIn(self.REF, required)
+        self.assertEqual(set(required), set(IDEA['allowed_paths']))
+
+    def test_invalid_references_are_refused(self):
+        for overrides in ({'reference_sha256': {}}, {'reference_paths': ['src/lib/reading-time.ts']},
+                          {'reference_paths': ['tests/factory-acceptance/a.acceptance.test.mjs'],
+                           'reference_sha256': {'tests/factory-acceptance/a.acceptance.test.mjs': 'a' * 64}},
+                          {'reference_sha256': {self.REF: 'nothex'}}):
+            with self.subTest(overrides=list(overrides)), self.assertRaises(ValueError):
+                task_intake.draft(self.idea(**overrides))
+
+    @unittest.skipUnless(node_available(), 'node is required to run the generated tests')
+    def test_generated_test_fails_when_a_reference_file_changes(self):
+        task = task_intake.draft(self.idea())['task']
+        test = task['acceptance_tests'][0]
+        for content, fails in ((self.CONTENT, False), ('export const x = 2;\n', True)):
+            with self.subTest(fails=fails), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / 'src/lib').mkdir(parents=True)
+                (root / self.REF).write_text(content)
+                (root / 'src/lib/reading-time.ts').write_text(GOOD)
+                (root / test['path']).parent.mkdir(parents=True)
+                (root / test['path']).write_text(test['content'])
+                run = subprocess.run(['node', '--experimental-strip-types', '--test', test['path']], cwd=root,
+                                     capture_output=True, text=True, timeout=60)
+                self.assertEqual(run.returncode != 0, fails, run.stdout[-1500:])
+
+
 if __name__ == '__main__':
     unittest.main()

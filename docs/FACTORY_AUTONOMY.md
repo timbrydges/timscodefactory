@@ -89,7 +89,10 @@ First live use: title-meter-001 (2026-11-29), with OpenAI builder, Anthropic Ins
   PENDING_APPROVAL. Drafted ideas never change the schema. An idea may change the schema only with
   `"schema_migration": true` and the migration's exact text in
   `reference_files`; the generated test checks its SHA-256, and the owner
-  applies the SQL in Supabase before release.
+  applies the SQL in Supabase before release. An idea's `reference_paths` are shown to the
+  builder as read-only context: they are not required changes, and the
+  generated test fails if one changes (the pipeline pins each one's SHA-256 at
+  the drafted commit).
 - `task_plan.py` estimates each idea's largest request with the task-fit
   calibration, chooses the input class, splits an idea that fits neither
   (library modules first, wiring last) and orders tasks topologically; tasks

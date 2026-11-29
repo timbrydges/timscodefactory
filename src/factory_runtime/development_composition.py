@@ -221,7 +221,10 @@ def _intake_profile(spec, pins):
         builder_test, acceptance = check_paths(spec)
     except (KeyError, TypeError, ValueError):
         raise StateError('generated task profile is invalid') from None
-    return tuple(spec['allowed_paths']), bonus_repository_checks(builder_test, acceptance)
+    # Reference-only files are shown to the builder but are not changes it must deliver.
+    references = set(spec.get('reference_paths', []))
+    required = tuple(p for p in spec['allowed_paths'] if p not in references)
+    return required, bonus_repository_checks(builder_test, acceptance)
 
 
 GOOGLE_CREDENTIAL_SOURCE = 'env:FACTORY_GOOGLE_API_KEY'
