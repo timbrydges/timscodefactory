@@ -141,7 +141,8 @@ class HostOps:
         root = Path(self.runner_root)
         with tempfile.TemporaryDirectory(prefix='factory-publish-') as workdir:
             return module.publish(attempt_dir=root/'dev-attempts'/attempt_id, attempt_id=attempt_id,
-                                  results_file=root/'dev-results'/f'{attempt_id}.json', workdir=workdir)
+                                  results_file=root/'dev-results'/f'{attempt_id}.json', workdir=workdir,
+                                  open_pr=module.github_pull_request)
 
     def run_attempt(self, args, env):
         return subprocess.run([sys.executable, str(ROOT/'scripts'/'development_attempt.py'), *args],

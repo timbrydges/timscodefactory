@@ -111,6 +111,43 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(ledger.summary([record]), {'deliveries': 1, 'with_cost_evidence': 1,
                                                     'total_usd': '0.0734', 'three_provider_reviews': 1})
 
+    def test_pull_request_is_opened_with_the_evidence_or_falls_back_to_the_compare_link(self):
+        calls, lines = [], []
+        def opener(**kwargs):
+            calls.append(kwargs); return 'https://github.com/timbrydges/bonus-library/pull/99'
+        work = tempfile.mkdtemp(dir=self.base)
+        result = pub.publish(attempt_dir=self.attempt, attempt_id='pagination-005', workdir=work,
+                             git_factory=self.git, out=lines.append, open_pr=opener)
+        self.assertEqual(result['url'], 'https://github.com/timbrydges/bonus-library/pull/99')
+        [call] = calls
+        self.assertEqual((call['head'], call['title']), ('factory/pagination-005', 'Browse older items'))
+        self.assertIn('Factory-Total-USD:', call['body'])
+        self.assertIn('never merges or deploys', call['body'])
+        def broken(**kwargs): raise OSError('offline')
+        self.write(packet={'specification': {'objective': 'Second'}})
+        result = pub.publish(attempt_dir=self.attempt, attempt_id='pagination-006',
+                             workdir=tempfile.mkdtemp(dir=self.base), git_factory=self.git,
+                             out=lines.append, open_pr=broken)
+        self.assertIn('/compare/', result['url'])
+
+    def test_pull_request_helper_uses_the_owner_login_without_exposing_it(self):
+        import io
+        class Response(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        sent = []
+        def urlopen(request, timeout):
+            sent.append(request)
+            return Response(json.dumps({'html_url': 'https://github.com/timbrydges/bonus-library/pull/7'}).encode())
+        filled = lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout='protocol=https\nhost=github.com\nusername=tim\npassword=gho_secret123\n')
+        url = pub.github_pull_request(title='T', head='factory/x', body='B', runner=filled, urlopen=urlopen)
+        self.assertEqual(url, 'https://github.com/timbrydges/bonus-library/pull/7')
+        self.assertEqual(sent[0].full_url, 'https://api.github.com/repos/timbrydges/bonus-library/pulls')
+        self.assertEqual(json.loads(sent[0].data)['base'], 'main')
+        nologin = lambda *a, **k: subprocess.CompletedProcess(a, 1, stdout='')
+        self.assertIsNone(pub.github_pull_request(title='T', head='h', body='B', runner=nologin, urlopen=urlopen))
+        self.assertEqual(len(sent), 1)
+
     def test_contract_acceptance_tests_are_published_unchanged(self):
         content = "import test from 'node:test';\n"
         self.write(packet={'specification': {'objective': 'Browse', 'acceptance_tests': [
