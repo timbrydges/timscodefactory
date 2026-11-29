@@ -1,0 +1,103 @@
+{
+  "idea_id": "bridge-page-editor",
+  "depends_on": [
+    "bridge-page-helpers"
+  ],
+  "objective": "Let the owner create and publish affiliate bridge pages from the dashboard and copy each page's Buyer Bonus URL and webhook URL.",
+  "requirements": [
+    "Create src/app/dashboard/bridge-page-editor.tsx, a \"use client\" component: export function BridgePageEditor({ ownerId, origin, pages, items }: { ownerId: string; origin: string; pages: BridgePageSummary[]; items: { id: string; title: string }[] }). Export type BridgePageSummary = { id: string; slug: string; network: BridgeNetwork; productName: string; published: boolean; deliveryToken: string; webhookToken: string; bonusCount: number }.",
+    "Import { BRIDGE_NETWORKS, slugifyBridgePage, validateBridgePage, buyerBonusUrl, webhookUrl, type BridgeNetwork } from \"@/lib/bridge-page\" and { createClient } from \"@/lib/supabase/client\". Follow archive-control.tsx for the save pattern (createClient(), error message in an aria-live span, router.refresh() in startTransition).",
+    "Create form: Product name (the page name defaults to slugifyBridgePage(productName) until edited), Page name, Network select (WarriorPlus / JVZoo), Affiliate link, Headline, Text (textarea), and one checkbox per item in items. Show validateBridgePage(...) messages and do not save while there are any; require at least one bonus.",
+    "On save: insert into \"bridge_pages\" { owner_id: ownerId, slug, network, product_name, affiliate_url, headline, body } with .select(\"id\").single(), then insert one \"bridge_page_bonuses\" row per chosen item { page_id, item_id, owner_id: ownerId, position } in checkbox order. Never send delivery_token or webhook_token; the database generates them.",
+    "List pages: for each page show productName, /b/{slug}, Published or Draft, bonusCount, a Publish/Unpublish button (update bridge_pages set published, eq id and owner_id), the label \"Buyer Bonus URL\" with buyerBonusUrl(origin, deliveryToken) in a read-only input, and for warriorplus pages the label \"Webhook (IPN) URL\" with webhookUrl(origin, network, webhookToken) in a read-only input.",
+    "In src/app/dashboard/page.tsx: import { BridgePageEditor } from \"@/app/dashboard/bridge-page-editor\". Read bridge_pages (id,slug,network,product_name,published,delivery_token,webhook_token) for the owner, ordered by created_at desc, and bridge_page_bonuses (page_id) to count bonuses per page. Eligible items: library items with status approved and archived_at null. Origin: the request origin from next/headers (x-forwarded-proto and host), defaulting to https://bonus-library.vercel.app. After the Recent items section render <section><h2>Bridge pages</h2><BridgePageEditor ... /></section>. Change nothing else; use anchored edits."
+  ],
+  "allowed_paths": [
+    "src/app/dashboard/bridge-page-editor.tsx",
+    "src/app/dashboard/page.tsx",
+    "tests/bridge-page-editor.test.mjs"
+  ],
+  "builder_test": "tests/bridge-page-editor.test.mjs",
+  "model": "gpt-6.1-terra",
+  "source_file_bytes": {
+    "src/app/dashboard/page.tsx": 12596
+  },
+  "regression_acceptance_tests": [
+    "tests/factory-acceptance/bridge-page-helpers.acceptance.test.mjs",
+    "tests/factory-acceptance/library-page.acceptance.test.mjs",
+    "tests/factory-acceptance/library-bulk-covers.acceptance.test.mjs",
+    "tests/factory-acceptance/library-archive.acceptance.test.mjs",
+    "tests/factory-acceptance/library-toolbar.acceptance.test.mjs"
+  ],
+  "acceptance": [
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/bridge-page-editor.tsx",
+      "text": "\"use client\""
+    },
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/bridge-page-editor.tsx",
+      "text": "export function BridgePageEditor("
+    },
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/bridge-page-editor.tsx",
+      "text": "from \"@/lib/bridge-page\""
+    },
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/bridge-page-editor.tsx",
+      "text": ".from(\"bridge_pages\")"
+    },
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/bridge-page-editor.tsx",
+      "text": ".from(\"bridge_page_bonuses\")"
+    },
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/bridge-page-editor.tsx",
+      "text": "validateBridgePage("
+    },
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/bridge-page-editor.tsx",
+      "text": "Buyer Bonus URL"
+    },
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/bridge-page-editor.tsx",
+      "text": "Webhook (IPN) URL"
+    },
+    {
+      "type": "source_excludes",
+      "path": "src/app/dashboard/bridge-page-editor.tsx",
+      "text": "delivery_token:"
+    },
+    {
+      "type": "source_excludes",
+      "path": "src/app/dashboard/bridge-page-editor.tsx",
+      "text": "webhook_token:"
+    },
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/page.tsx",
+      "text": "import { BridgePageEditor } from \"@/app/dashboard/bridge-page-editor\""
+    },
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/page.tsx",
+      "text": "<h2>Bridge pages</h2>"
+    },
+    {
+      "type": "source_contains",
+      "path": "src/app/dashboard/page.tsx",
+      "text": "<BridgePageEditor"
+    }
+  ],
+  "repository": "timbrydges/bonus-library",
+  "input_class": "large",
+  "target_commit": "cb2a385c900acbcec50359b2ec2db9672abd2027",
+  "source_manifest_digest": "sha256:fea25f614ba76ed1879e8ad0297dcc27757621e14fd91f5f60af9e1f3cb9e46a"
+}

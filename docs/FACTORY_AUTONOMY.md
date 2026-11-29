@@ -77,8 +77,11 @@ First live use: title-meter-001 (2026-11-29), with OpenAI builder, Anthropic Ins
   `approve` accepts only the owner's exact phrase binding the contract digest,
   then writes the task. Prepare refuses generated tasks not approved in that
   exact form. Criteria are `exports`, `returns`, `source_contains` and
-  `source_excludes`; turning free text into an idea is still done by the
-  assistant or the owner. An idea may change the schema only with
+  `source_excludes`. `scripts/draft_idea.py --request "<plain English>"` turns
+  the owner's own words into that idea with one bounded model call
+  (`idea_drafting` workload, cap US$0.25; the model sees file paths and
+  sizes, not contents), validates and pins it, and drafts it as
+  PENDING_APPROVAL. Drafted ideas never change the schema. An idea may change the schema only with
   `"schema_migration": true` and the migration's exact text in
   `reference_files`; the generated test checks its SHA-256, and the owner
   applies the SQL in Supabase before release.
@@ -87,6 +90,11 @@ First live use: title-meter-001 (2026-11-29), with OpenAI builder, Anthropic Ins
   (library modules first, wiring last) and orders tasks topologically; tasks
   sharing a file are sequenced. `next_ready` releases a task only after its
   dependencies have merged, pinned to the new main commit and manifest.
+- `scripts/feature_pipeline.py advance --feature <id> --repo <clone>` runs that
+  loop: it fetches main, treats a task as merged once its Factory-owned
+  acceptance test is on main, and drafts every newly ready task pinned to the
+  current commit and manifest as PENDING_APPROVAL, printing each approval
+  phrase. It never approves, runs or spends.
 
 ### Unattended runs (prepared, switched off)
 

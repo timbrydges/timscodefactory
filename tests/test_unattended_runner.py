@@ -135,6 +135,29 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(len(self.calls), 1)
         self.assertIn('bonus-library-library-archive', self.calls[0][0])
 
+    def test_approved_setting_builds_only_approved_undelivered_generated_tasks(self):
+        approved = runner.approved_tasks()
+        self.assertIn('bonus-library-title-meter', approved)
+        self.assertNotIn('bonus-library-bulk-covers', approved)  # Hand-written, no intake approval.
+        prices = dict(reviewer_input_price='4.00', reviewer_output_price='20.00',
+                      qa_input_price='1.50', qa_output_price='7.50')
+        self.write(activation(tasks='approved', max_usd_per_day='6.00'))
+        blocked = runner.run_once(self.root, env=ENV, now=NOW, invoke=self.invoke())
+        self.assertEqual(blocked['results'][-1]['status'], 'BLOCKED')  # Prices missing: a clean stop.
+        self.assertEqual(self.calls, [])
+        self.write(activation(tasks='approved', max_usd_per_day='6.00', **prices))
+        (self.root / 'dev-results').mkdir()
+        for task in approved[:-1]:
+            (self.root / 'dev-results' / f"{task.removeprefix('bonus-library-')}-001.json").write_text(
+                json.dumps({'outcome': {'status': 'TICK_COMPLETED'}}))
+        result = runner.run_once(self.root, env={**ENV, 'FACTORY_ANTHROPIC_API_KEY': 'k' * 40,
+                                                  'FACTORY_GOOGLE_API_KEY': 'AQ.' + 'g' * 40},
+                                 now=NOW, invoke=self.invoke())
+        delivered = [r for r in result['results'] if r['status'] == 'ALREADY_DELIVERED']
+        self.assertEqual(len(delivered), len(approved) - 1)
+        self.assertEqual(len(self.calls), 1)
+        self.assertIn(approved[-1], self.calls[0][0])
+
     def test_non_interactive_owner_run_never_prompts(self):
         ops = owner.HostOps()
         ops.interactive = False

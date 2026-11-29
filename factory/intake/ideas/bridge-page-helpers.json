@@ -1,0 +1,135 @@
+{
+  "idea_id": "bridge-page-helpers",
+  "objective": "Add pure helpers for affiliate bridge pages: page names, input checks matching the database rules, and the buyer and webhook links.",
+  "requirements": [
+    "Create src/lib/bridge-page.ts with no imports. Export const BRIDGE_NETWORKS = [\"warriorplus\", \"jvzoo\"] as const and export type BridgeNetwork = (typeof BRIDGE_NETWORKS)[number].",
+    "Export function slugifyBridgePage(name: string): string: lowercase; replace each run of characters other than a-z and 0-9 with one hyphen; trim hyphens from both ends; cut to 63 characters and trim a trailing hyphen again. Return the result if it matches /^[a-z0-9][a-z0-9-]{2,62}$/, otherwise return \"\".",
+    "Export function validateBridgePage(input: { slug: string; network: string; productName: string; affiliateUrl: string; headline: string; body: string }): string[] returning these messages in this order for each failing rule, and [] when valid: \"Page name must be 3-63 lowercase letters, numbers or hyphens.\" (slug fails /^[a-z0-9][a-z0-9-]{2,62}$/); \"Choose WarriorPlus or JVZoo.\" (network not in BRIDGE_NETWORKS); \"Product name is required (up to 160 characters).\" (productName.trim() empty or productName longer than 160); \"Affiliate link must start with https:// and have no spaces (up to 500 characters).\" (affiliateUrl fails /^https:\\/\\/\\S+$/ or is longer than 500); \"Headline can be up to 200 characters.\" (headline longer than 200); \"Text can be up to 4000 characters.\" (body longer than 4000).",
+    "Export function buyerBonusUrl(origin: string, deliveryToken: string): string returning `${origin}/claim/${deliveryToken}`, and export function webhookUrl(origin: string, network: BridgeNetwork, webhookToken: string): string returning `${origin}/api/ipn/${network}/${webhookToken}`. Strip one trailing slash from origin first.",
+    "Plain TypeScript (it runs under node --experimental-strip-types): no JSX, no path aliases, no enums."
+  ],
+  "allowed_paths": [
+    "src/lib/bridge-page.ts",
+    "tests/bridge-page.test.mjs"
+  ],
+  "builder_test": "tests/bridge-page.test.mjs",
+  "model": "gpt-6.1-terra",
+  "acceptance": [
+    {
+      "type": "exports",
+      "module": "src/lib/bridge-page.ts",
+      "names": [
+        "BRIDGE_NETWORKS",
+        "slugifyBridgePage",
+        "validateBridgePage",
+        "buyerBonusUrl",
+        "webhookUrl"
+      ]
+    },
+    {
+      "type": "returns",
+      "module": "src/lib/bridge-page.ts",
+      "function": "slugifyBridgePage",
+      "args": [
+        "DealSites: Self Updating Live Amazon & eBay Deal Sites!"
+      ],
+      "expect": "dealsites-self-updating-live-amazon-ebay-deal-sites"
+    },
+    {
+      "type": "returns",
+      "module": "src/lib/bridge-page.ts",
+      "function": "slugifyBridgePage",
+      "args": [
+        "  Personaible Bundle  "
+      ],
+      "expect": "personaible-bundle"
+    },
+    {
+      "type": "returns",
+      "module": "src/lib/bridge-page.ts",
+      "function": "slugifyBridgePage",
+      "args": [
+        "!!"
+      ],
+      "expect": ""
+    },
+    {
+      "type": "returns",
+      "module": "src/lib/bridge-page.ts",
+      "function": "slugifyBridgePage",
+      "args": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "expect": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "type": "returns",
+      "module": "src/lib/bridge-page.ts",
+      "function": "validateBridgePage",
+      "args": [
+        {
+          "slug": "dealsites",
+          "network": "warriorplus",
+          "productName": "DealSites",
+          "affiliateUrl": "https://warriorplus.com/o2/a/b9dqyvp/0",
+          "headline": "",
+          "body": ""
+        }
+      ],
+      "expect": []
+    },
+    {
+      "type": "returns",
+      "module": "src/lib/bridge-page.ts",
+      "function": "validateBridgePage",
+      "args": [
+        {
+          "slug": "Bad Name",
+          "network": "clickbank",
+          "productName": " ",
+          "affiliateUrl": "http://x.com",
+          "headline": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+          "body": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ],
+      "expect": [
+        "Page name must be 3-63 lowercase letters, numbers or hyphens.",
+        "Choose WarriorPlus or JVZoo.",
+        "Product name is required (up to 160 characters).",
+        "Affiliate link must start with https:// and have no spaces (up to 500 characters).",
+        "Headline can be up to 200 characters.",
+        "Text can be up to 4000 characters."
+      ]
+    },
+    {
+      "type": "returns",
+      "module": "src/lib/bridge-page.ts",
+      "function": "buyerBonusUrl",
+      "args": [
+        "https://bonus-library.vercel.app/",
+        "abc123"
+      ],
+      "expect": "https://bonus-library.vercel.app/claim/abc123"
+    },
+    {
+      "type": "returns",
+      "module": "src/lib/bridge-page.ts",
+      "function": "webhookUrl",
+      "args": [
+        "https://bonus-library.vercel.app",
+        "warriorplus",
+        "tok"
+      ],
+      "expect": "https://bonus-library.vercel.app/api/ipn/warriorplus/tok"
+    },
+    {
+      "type": "source_excludes",
+      "path": "src/lib/bridge-page.ts",
+      "text": "import "
+    }
+  ],
+  "repository": "timbrydges/bonus-library",
+  "input_class": "standard",
+  "target_commit": "cb2a385c900acbcec50359b2ec2db9672abd2027",
+  "source_manifest_digest": "sha256:fea25f614ba76ed1879e8ad0297dcc27757621e14fd91f5f60af9e1f3cb9e46a"
+}

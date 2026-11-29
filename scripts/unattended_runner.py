@@ -18,13 +18,16 @@ The activation record (``unattended-activation.json`` in the runner root) is
 written only by the owner. Example:
 
   {"kind": "factory_unattended_activation_v1", "approved_by": "tim_brydges",
-   "expires_at": "2026-12-05T00:00:00+00:00", "tasks": ["bonus-library-reading-time"],
+   "expires_at": "2026-12-05T00:00:00+00:00", "tasks": "approved",
    "max_usd_per_day": "4.00", "max_attempts_per_run": 3, "publish_approved": true,
    "input_price": "1.00", "output_price": "5.00",
    "reviewer_input_price": "4.00", "reviewer_output_price": "20.00",
    "key_source": "environment"}
 
-It authorizes spending only up to its own limits and never merges or releases.
+"tasks" is either a list of task names or "approved": every generated task the
+owner approved with its phrase that has no approved attempt yet, oldest
+approval first. It authorizes spending only up to its own limits and never
+merges or releases.
 """
 import argparse
 from datetime import datetime, timezone
@@ -79,6 +82,8 @@ def read_activation(root, now):
     if (expires - now).days > 31:
         raise ValueError('activation may last at most 31 days')
     tasks = record['tasks']
+    if tasks == 'approved':
+        return record  # Resolved at run time to every approved, undelivered generated task.
     if type(tasks) is not list or not 1 <= len(tasks) <= 20 or any(type(t) is not str or not TASK.fullmatch(t) for t in tasks):
         raise ValueError('activation must name one to twenty tasks')
     _money(record['max_usd_per_day'], Decimal(0), Decimal(20))
@@ -120,6 +125,25 @@ def keys_from_secrets_manager(names, client=None):
             raise ValueError(f'secret for {variable} is missing or malformed')
         keys[variable] = value.strip()
     return keys
+
+
+def approved_tasks(projects=None):
+    """Owner-approved generated tasks, oldest approval first (feature order)."""
+    from factory_runtime.task_intake import verify_approved
+    folder = Path(projects) if projects else ROOT / 'factory' / 'projects'
+    found = []
+    for intake in folder.glob('bonus-library-*/intake.json'):
+        try:
+            record = json.loads(intake.read_bytes())
+            verify_approved(record, json.loads(intake.with_name('task.json').read_bytes()))
+        except (OSError, ValueError, KeyError):
+            continue
+        found.append((intake.stat().st_mtime, intake.parent.name))
+    return [name for _, name in sorted(found)]
+
+
+def task_list(activation):
+    return approved_tasks() if activation['tasks'] == 'approved' else list(activation['tasks'])
 
 
 def _spec(task):
@@ -172,7 +196,7 @@ def check(root, *, env=None, now=None, which=shutil.which, run=subprocess.run):
         activation, problem = None, str(error)
     item('owner activation record', activation is not None,
          problem or f'write {ACTIVATION} in the runner root (see this script\'s help); it is the switch')
-    tasks = activation['tasks'] if activation else []
+    tasks = task_list(activation) if activation else []
     for task in tasks:
         item(f'task {task} exists', (ROOT / 'factory' / 'projects' / task / 'task.json').is_file(),
              'approve the task with scripts/task_intake.py first')
@@ -209,7 +233,7 @@ def run_once(root, *, env=None, now=None, invoke=None, client=None, out=print):
         sys.path.insert(0, str(ROOT / 'scripts'))
         import prepare_development_attempt as prepare
         results = []
-        for task in activation['tasks']:
+        for task in task_list(activation):
             if already_delivered(root, task):
                 # An approved attempt exists; never pay to build the same task again.
                 results.append({'task': task, 'status': 'ALREADY_DELIVERED'})
@@ -225,6 +249,13 @@ def run_once(root, *, env=None, now=None, invoke=None, client=None, out=print):
             missing = [k for k in keys if not env.get(k, '').strip()]
             if missing:
                 results.append({'task': task, 'status': 'BLOCKED', 'reason': f'{missing[0]} is not available'})
+                break
+            needed = [*(['reviewer_input_price', 'reviewer_output_price'] if 'reviewer_model' in spec else []),
+                      *(['qa_input_price', 'qa_output_price'] if 'qa_model' in spec else [])]
+            missing_prices = [k for k in needed if k not in activation]
+            if missing_prices:
+                results.append({'task': task, 'status': 'BLOCKED',
+                                'reason': f'activation record needs {missing_prices[0]}'})
                 break
             budget = min(remaining, cap * activation['max_attempts_per_run'])
             args = ['--owner-authorized', '--non-interactive', '--runner-root', str(root), '--task', task,
