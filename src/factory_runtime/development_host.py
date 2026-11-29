@@ -76,7 +76,8 @@ class DevelopmentHost:
             repair_reviewer=session.repair_review,
             save_repair_test_evidence=lambda entry, raw, round=1: save_named(
                 'repair-tests.json' if round == 1 else 'repair%d-tests.json' % round, entry, raw),
-            diagnostics=diagnostics, repair_edits_input_limit=repair_edits_input_limit(builder))
+            diagnostics=diagnostics, repair_edits_input_limit=repair_edits_input_limit(builder),
+            repair_output_token_limit=getattr(getattr(builder, 'policy', None), 'max_output_tokens', None))
         # Only this new attempt's local queue can be enabled by the trusted host.
         self.queue.pause(not enabled)
 

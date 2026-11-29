@@ -63,7 +63,7 @@ class DevelopmentTaskRunner:
                  request_for, sandbox_for, save_artifact, clock,
                  builder_identity, reviewer_identity, enabled=False, delivery=None, save_test_evidence=None,
                  repair_rounds=0, repair_builder=None, repair_reviewer=None, save_repair_test_evidence=None,
-                 diagnostics=None, repair_edits_input_limit=None):
+                 diagnostics=None, repair_edits_input_limit=None, repair_output_token_limit=None):
         if type(enabled) is not bool or builder_identity == reviewer_identity:
             raise StateError('explicit activation and distinct identities required')
         self.delivery = json.loads(canonical(delivery)) if delivery is not None else None
@@ -74,6 +74,7 @@ class DevelopmentTaskRunner:
         self.save_artifact, self.clock = save_artifact, clock
         self.save_test_evidence = save_test_evidence
         self.repair_edits_input_limit = repair_edits_input_limit
+        self.repair_output_token_limit = repair_output_token_limit
         self.builder_identity, self.reviewer_identity = builder_identity, reviewer_identity
         if type(repair_rounds) is not int or repair_rounds not in (0, 1, 2) or (
                 repair_rounds and (repair_builder is None or repair_reviewer is None)):
@@ -202,7 +203,8 @@ class DevelopmentTaskRunner:
                     state['phase'] = prefix + 'BUILDER'
                     turn = protocol.repair_turn(rejected_decision=current, findings=findings,
                                                 round_number=round_number, rounds=self.repair_rounds,
-                                                edits_input_limit=self.repair_edits_input_limit)
+                                                edits_input_limit=self.repair_edits_input_limit,
+                                                output_token_limit=self.repair_output_token_limit)
                     repair = json.loads(canonical(await self.repair_builder(turn)))
                     state['phase'] = prefix + 'PROPOSAL_VALIDATION'
                     protocol.validate_decision(repair)
