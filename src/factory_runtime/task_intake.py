@@ -32,7 +32,7 @@ CRITERIA = {'exports': {'module', 'names'},
 IDEA_FIELDS = {'idea_id', 'repository', 'target_commit', 'source_manifest_digest', 'objective',
                'requirements', 'allowed_paths', 'builder_test', 'acceptance'}
 OPTIONAL = {'regression_acceptance_tests', 'source_file_bytes', 'model', 'input_class', 'depends_on',
-            'schema_migration', 'reference_files'}
+            'schema_migration', 'reference_files', 'reference_paths', 'reference_sha256'}
 MIGRATION = re.compile(r'supabase/migrations/[0-9]{14}_[a-z0-9_]{1,80}\.sql')
 REFERENCE_LIMIT = 24000
 REVIEWER = 'claude-opus-5-5'
@@ -116,6 +116,15 @@ def validate_idea(idea):
             if (idea.get('schema_migration') is not True or not MIGRATION.fullmatch(path)
                     or path not in references):
                 raise ValueError('a migration needs schema_migration and its exact reference file')
+    refs = idea.get('reference_paths', [])
+    hashes = idea.get('reference_sha256', {})
+    if (type(refs) is not list or len(refs) > 8 or len(set(refs)) != len(refs)
+            or type(hashes) is not dict or set(hashes) != set(refs)):
+        raise ValueError('reference paths need exactly one pinned SHA-256 each')
+    for path in refs:
+        if (_path(path) in allowed or path.startswith(('tests/factory-acceptance/', 'supabase/'))
+                or type(hashes[path]) is not str or not re.fullmatch(r'[0-9a-f]{64}', hashes[path])):
+            raise ValueError('reference paths are distinct, read-only source files with pinned hashes')
     for dependency in idea.get('depends_on', []):
         if type(dependency) is not str or not TASK_ID.fullmatch(dependency):
             raise ValueError('dependencies must be task ids')
@@ -185,8 +194,11 @@ def draft(idea):
     task_id = 'bonus-library-' + idea['idea_id'].removeprefix('bonus-library-')
     path = acceptance_path(task_id)
     references = dict(idea.get('reference_files', {}))
+    refs = list(idea.get('reference_paths', []))
     criteria = [*idea['acceptance'], *({'type': 'file_sha256', 'path': path,
-        'sha256': hashlib.sha256(content.encode('utf-8')).hexdigest()} for path, content in sorted(references.items()))]
+        'sha256': hashlib.sha256(content.encode('utf-8')).hexdigest()} for path, content in sorted(references.items())),
+        # Reference files are shown to the builder and must stay byte-identical.
+        *({'type': 'file_sha256', 'path': path, 'sha256': idea['reference_sha256'][path]} for path in refs)]
     constraints = list(CONSTRAINTS)
     if idea.get('schema_migration'):
         constraints[0] = ('Schema changes only through the migration file named here; '
@@ -199,6 +211,7 @@ def draft(idea):
         'requirements': [*idea['requirements'],
             *(f"Create {p} with exactly the content given in reference_files[{json.dumps(p)}], byte for byte "
               "(the acceptance test checks its SHA-256)." for p in sorted(references)),
+            *([f"Reference only, shown so the code can match them; do not change: {', '.join(refs)}."] if refs else []),
             f"Write regression tests in {idea['builder_test']}; the Factory-owned tests in {path} must pass unchanged."],
         'acceptance_tests': [{'path': path, 'content': acceptance_test(task_id, criteria)}],
         'acceptance_tests_note': 'Generated from the approved idea; run unchanged in the sandbox after the repository checks.',
@@ -208,7 +221,7 @@ def draft(idea):
         'execution_authorized': False, 'spending_authorized': False,
         'signing_authorized': False, 'release_authorized': False,
         'target_commit': idea['target_commit'], 'source_manifest_digest': idea['source_manifest_digest'],
-        'allowed_paths': list(idea['allowed_paths']),
+        'allowed_paths': [*idea['allowed_paths'], *refs],
         'source_file_bytes': dict(idea.get('source_file_bytes', {})),
         'reviewer_model': REVIEWER,
         'qa_model': QA,
@@ -221,6 +234,8 @@ def draft(idea):
         task['depends_on'] = list(idea['depends_on'])
     if references:
         task['reference_files'] = references
+    if refs:
+        task['reference_paths'] = refs
     return {'kind': 'factory_task_intake_v1', 'status': PENDING, 'idea': idea, 'task': task,
             'contract_digest': contract_digest(task), 'approved_by': None}
 

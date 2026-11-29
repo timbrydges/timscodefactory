@@ -60,7 +60,15 @@ def advance(feature_id, repo, *, features=FEATURES, intake=INTAKE, fetch=True):
             continue
         idea = copy.deepcopy(idea)
         # Re-measure the files the task may change, at the pinned commit.
-        idea['source_file_bytes'] = {p: sizes[p] for p in idea['allowed_paths'] if p in sizes}
+        idea['source_file_bytes'] = {p: sizes[p] for p in [*idea['allowed_paths'], *idea.get('reference_paths', [])]
+                                     if p in sizes}
+        if idea.get('reference_paths'):
+            import hashlib
+            contents = {f.path: f.content for f in snapshot.files}
+            missing = [p for p in idea['reference_paths'] if p not in contents]
+            if missing:
+                raise ValueError(f'reference file {missing[0]} is not on main')
+            idea['reference_sha256'] = {p: hashlib.sha256(contents[p]).hexdigest() for p in idea['reference_paths']}
         record = task_intake.draft(idea)
         Path(intake).mkdir(parents=True, exist_ok=True)
         with record_path.open('x') as handle:

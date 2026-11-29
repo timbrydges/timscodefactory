@@ -134,12 +134,13 @@
       ]
     },
     {
-      "idea_id": "bridge-page-editor",
+      "idea_id": "bridge-page-editor-v2",
       "depends_on": [
         "bridge-page-helpers"
       ],
       "objective": "Let the owner create and publish affiliate bridge pages from the dashboard and copy each page's Buyer Bonus URL and webhook URL.",
       "requirements": [
+        "The Supabase clients are untyped (there are no generated database types): use the table and column names exactly as given here, and type query results locally where needed. src/lib/bridge-page.ts, archive-control.tsx and the two Supabase client files are shown for reference.",
         "Create src/app/dashboard/bridge-page-editor.tsx, a \"use client\" component: export function BridgePageEditor({ ownerId, origin, pages, items }: { ownerId: string; origin: string; pages: BridgePageSummary[]; items: { id: string; title: string }[] }). Export type BridgePageSummary = { id: string; slug: string; network: BridgeNetwork; productName: string; published: boolean; deliveryToken: string; webhookToken: string; bonusCount: number }.",
         "Import { BRIDGE_NETWORKS, slugifyBridgePage, validateBridgePage, buyerBonusUrl, webhookUrl, type BridgeNetwork } from \"@/lib/bridge-page\" and { createClient } from \"@/lib/supabase/client\". Follow archive-control.tsx for the save pattern (createClient(), error message in an aria-live span, router.refresh() in startTransition).",
         "Create form: Product name (the page name defaults to slugifyBridgePage(productName) until edited), Page name, Network select (WarriorPlus / JVZoo), Affiliate link, Headline, Text (textarea), and one checkbox per item in items. Show validateBridgePage(...) messages and do not save while there are any; require at least one bonus.",
@@ -227,6 +228,12 @@
           "path": "src/app/dashboard/page.tsx",
           "text": "<BridgePageEditor"
         }
+      ],
+      "reference_paths": [
+        "src/lib/bridge-page.ts",
+        "src/app/dashboard/archive-control.tsx",
+        "src/lib/supabase/client.ts",
+        "src/lib/supabase/server.ts"
       ]
     }
   ]

@@ -34,8 +34,11 @@ class FeaturePipelineTests(unittest.TestCase):
         subprocess.run(['git', 'clone', '-q', str(origin), str(self.clone)], check=True)
         self.features, self.intake = base / 'features', base / 'intake'
         self.features.mkdir()
+        badge = dict(copy.deepcopy(plans.BADGE), reference_paths=['src/app/dashboard/archive-control.tsx'])
+        (self.seed / 'src/app/dashboard/archive-control.tsx').write_text('export const archive = 1;\n')
+        git(self.seed, 'add', '.'); git(self.seed, 'commit', '-qm', 'reference'); git(self.seed, 'push', '-q', 'origin', 'main')
         (self.features / 'reading-time.json').write_text(json.dumps(
-            plans.feature(plans.BADGE, plans.HELPER)))
+            plans.feature(badge, plans.HELPER)))
 
     def advance(self):
         return pipeline.advance('reading-time', self.clone, features=self.features, intake=self.intake)
@@ -69,7 +72,12 @@ class FeaturePipelineTests(unittest.TestCase):
         self.assertEqual(badge['target_commit'], merged_commit)
         self.assertNotEqual(badge['target_commit'], first['main_commit'])
         # The size of files the task may change is re-measured at the new pin.
-        self.assertEqual(badge['source_file_bytes'], {'src/app/dashboard/library-browser.tsx': 20})
+        self.assertEqual(badge['source_file_bytes'], {'src/app/dashboard/library-browser.tsx': 20,
+                                                      'src/app/dashboard/archive-control.tsx': 26})
+        import hashlib
+        self.assertEqual(badge['reference_paths'], ['src/app/dashboard/archive-control.tsx'])
+        self.assertIn(hashlib.sha256(b'export const archive = 1;\n').hexdigest(),
+                      badge['acceptance_tests'][0]['content'])
         self.assertTrue(second['drafted'][0]['approval_phrase'].startswith('Approve task bonus-library-reading-time-badge '))
         self.assertEqual(second['waiting_on_dependencies'], [])
 
