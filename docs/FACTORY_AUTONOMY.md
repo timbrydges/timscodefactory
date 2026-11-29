@@ -27,7 +27,10 @@ task contract in `factory/projects/<task>/task.json`:
 5. **Repair**: a rejection or failed check allows up to two bounded repair
    rounds, each a new builder proposal plus review, bound to the rejected result.
 6. **Publish** (`publish_approved_attempt.py`, `--publish-approved`): an approved
-   attempt is pushed to a new `factory/<attempt>` branch only. The owner opens,
+   attempt is pushed to a new `factory/<attempt>` branch only. The delivery commit
+   carries a `Factory-Stages:` line (each stage's provider, model, outcome and
+   cost) and `Factory-Total-USD:`; `scripts/delivery_ledger.py --repo <clone>`
+   rebuilds the delivery record from merged history. The owner opens,
    reviews and merges the pull request; nothing merges or deploys automatically.
 
 Every stage is journalled before any provider call and is never retried; an
