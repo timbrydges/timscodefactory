@@ -127,6 +127,19 @@ def _spec(task):
     return json.loads(path.read_bytes()) if path.is_file() else {}
 
 
+def already_delivered(root, task):
+    """True when any recorded attempt for this task finished approved (TICK_COMPLETED)."""
+    prefix = task.removeprefix('bonus-library-')
+    folder = Path(root) / 'dev-results'
+    for path in folder.glob(f'{prefix}-[0-9][0-9][0-9].json') if folder.is_dir() else ():
+        try:
+            if json.loads(path.read_text()).get('outcome', {}).get('status') == 'TICK_COMPLETED':
+                return True
+        except (OSError, ValueError, AttributeError):
+            continue
+    return False
+
+
 def needs_reviewer(task):
     return 'reviewer_model' in _spec(task)
 
@@ -197,6 +210,10 @@ def run_once(root, *, env=None, now=None, invoke=None, client=None, out=print):
         import prepare_development_attempt as prepare
         results = []
         for task in activation['tasks']:
+            if already_delivered(root, task):
+                # An approved attempt exists; never pay to build the same task again.
+                results.append({'task': task, 'status': 'ALREADY_DELIVERED'})
+                continue
             spec = json.loads(prepare.task_path(task).read_bytes())
             cap = prepare.attempt_cap(spec, 2)
             if remaining < cap:
