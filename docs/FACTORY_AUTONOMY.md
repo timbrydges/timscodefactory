@@ -105,7 +105,9 @@ Vercel activation setting and the deploy with one idempotent run. It requires
 every migration added since the last release (the owner applies SQL). Every
 run, `--dry-run` included, writes a write-once audit record (time, branch, SHA,
 previous release, reviewer verdicts, budget record, step outcomes) chained to
-the previous one by digest.
+the previous one by digest. First use: the owner's dry run and release of
+`14fa13a` from AWS CloudShell on 2026-11-29 (deployment
+`dpl_HsZD4tKXjRLZvuhCZ3FHcd8ScK9X`, owner live check passed).
 
 ### Owner actions still required
 
@@ -113,8 +115,8 @@ the previous one by digest.
    Google since 2026-11-29); for unattended runs store them as secrets.
 2. An unattended host with Docker and the runner root, then the activation
    record; until then runs stay owner-started.
-3. `VERCEL_TOKEN` and AWS credentials where the release script runs, then a
-   `--dry-run` before the first real release.
+3. For each release: a short-lived `VERCEL_TOKEN` and a read-only GitHub token
+   in CloudShell (the 2026-11-29 tokens expire on 2026-12-05).
 
 
 ## Current continuation boundary — 2026-10-06
