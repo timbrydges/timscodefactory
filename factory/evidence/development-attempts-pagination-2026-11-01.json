@@ -1014,5 +1014,31 @@
       }
     },
     "significance": "First attempt reviewed by three distinct provider families: OpenAI builder, Anthropic Inspector, Google QA"
+  },
+  "bonus_library_release_2026_11_29_scripted": {
+    "tool": "scripts/release_bonus_library.py, run by the owner in AWS CloudShell (ca-central-1)",
+    "dry_run": {
+      "status": "DRY_RUN_OK",
+      "audit": "release-20261129T010255-14fa13a63f35-dry-run.json",
+      "previous_release": "ebea53ae59ade5ee146c242f876628f1f6348f35",
+      "migrations": [],
+      "reviewer_verdicts": [
+        "title-meter-001 APPROVE",
+        "description-meter-001 APPROVE",
+        "reading-time-004 APPROVE"
+      ],
+      "steps": {
+        "budget": "WOULD_SET",
+        "activation": "WOULD_UPSERT",
+        "deploy": "WOULD_DEPLOY"
+      }
+    },
+    "release": {
+      "authorization": "Owner ran the script with 'Release 14fa13a63f353163d1f4cd82426165b5df4ed2ec to production'",
+      "deployment": "dpl_HsZD4tKXjRLZvuhCZ3FHcd8ScK9X",
+      "state": "READY, production"
+    },
+    "live_check": "Owner screenshot of the production draft review: '42 / 160 characters' under the title and '166 words · 1 min read' under the description",
+    "significance": "First release done end to end by the single audited release script, replacing the manual CloudShell, Vercel env and deploy steps"
   }
 }
