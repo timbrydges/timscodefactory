@@ -30,7 +30,9 @@ task contract in `factory/projects/<task>/task.json`:
    attempt is pushed to a new `factory/<attempt>` branch only. The delivery commit
    carries a `Factory-Stages:` line (each stage's provider, model, outcome and
    cost) and `Factory-Total-USD:`; `scripts/delivery_ledger.py --repo <clone>`
-   rebuilds the delivery record from merged history. The owner opens,
+   rebuilds the delivery record from merged history. The owner run then opens the
+   pull request itself with the owner's own GitHub login (from Git's credential
+   helper), falling back to the compare link when no login is available. The owner opens,
    reviews and merges the pull request; nothing merges or deploys automatically.
 
 Every stage is journalled before any provider call and is never retried; an

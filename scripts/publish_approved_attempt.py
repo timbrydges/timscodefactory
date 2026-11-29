@@ -102,7 +102,7 @@ def stage_evidence(attempt_dir):
     return stages, str(total)
 
 
-def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=Git, out=print):
+def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=Git, out=print, open_pr=None):
     if not ATTEMPT.fullmatch(attempt_id):
         raise ValueError('exact attempt id required')
     raw = (Path(attempt_dir)/'attempt.json').read_bytes()
@@ -163,8 +163,43 @@ def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=
     git('push', '--quiet', 'origin', f'HEAD:refs/heads/{branch}')
     url = f'https://github.com/{REPOSITORY}/compare/{packet["target_commit"][:12]}...{branch}?expand=1'
     out(f'Pushed branch {branch} with {len(packet["changes"])} approved file(s).')
-    out(f'Open the pull request here (review it, then decide whether to merge): {url}')
+    pr_url = None
+    if open_pr is not None:
+        body = (f"{message}\n\nOpened by the Factory after an approved attempt. "
+                "Review it, then decide whether to merge; the Factory never merges or deploys.")
+        try:
+            pr_url = open_pr(title=packet['specification'].get('objective', 'Factory change')[:200],
+                             head=branch, body=body)
+        except Exception:
+            pr_url = None  # The branch is pushed; the compare link still works.
+    if pr_url:
+        out(f'Opened pull request (review it, then decide whether to merge): {pr_url}')
+        url = pr_url
+    else:
+        out(f'Open the pull request here (review it, then decide whether to merge): {url}')
     return {'status': 'PUSHED', 'branch': branch, 'url': url, 'artifact_digest': digest(raw)}
+
+
+def github_pull_request(*, title, head, body, runner=subprocess.run, urlopen=None):
+    """Open a pull request with the owner's own GitHub login from Git's credential helper.
+
+    The token stays in memory for this one request and is never printed or stored.
+    Returns the pull request URL, or None when no login is available.
+    """
+    import urllib.request
+    filled = runner(['git', 'credential', 'fill'], input='protocol=https\nhost=github.com\n\n',
+                    capture_output=True, text=True, timeout=60)
+    token = dict(line.split('=', 1) for line in filled.stdout.splitlines() if '=' in line).get('password')
+    if filled.returncode != 0 or not token:
+        return None
+    request = urllib.request.Request(f'https://api.github.com/repos/{REPOSITORY}/pulls', method='POST',
+        data=json.dumps({'title': title, 'head': head, 'base': 'main', 'body': body}).encode(),
+        headers={'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json',
+                 'Content-Type': 'application/json', 'User-Agent': 'tims-software-factory'})
+    token = None
+    with (urlopen or urllib.request.urlopen)(request, timeout=60) as response:
+        url = json.loads(response.read(1_000_000)).get('html_url')
+    return url if isinstance(url, str) and url.startswith(f'https://github.com/{REPOSITORY}/pull/') else None
 
 
 def main(argv=None, git_factory=Git):
