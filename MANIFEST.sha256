@@ -557,7 +557,7 @@ fb7f55b12b6a5e15797ab5aa9e309692783d62409f0d7c715bd6dab395b93631  factory/eviden
 1604432510dd7da58d55800d1b686fc191ac97eaba10b727a37e2814e884c705  factory/evidence/worker-integration-2026-09-22.json
 16336a740b81fbf649413d83d87ebe4b56b8d3ac93d5086f7ca0df51ab67ce47  factory/intake/bonus-library-affiliate-schema.json
 e384d2a1efcfff64830a6aa231a4416f13ef553466da6bdccfefc4cbe6d44ddb  factory/intake/bonus-library-bridge-page-editor-v2.json
-224023ae818289627ad642ea121aa484b8b2588456ffacc1939bb3e78a716dbf  factory/intake/bonus-library-bridge-page-editor-v3.json
+7d6bf8a281bd945b47c66bb0da4353966e358f39704f66c0a041a20bd3d83a85  factory/intake/bonus-library-bridge-page-editor-v3.json
 d0fb09ad56df264d0da8edb6524d67c3a86c0a44edfe50224d9289a8eacf5bbb  factory/intake/bonus-library-bridge-page-editor.json
 74332d2af80ac3a8aaa75e431080b7ac7bdf8cc628c4ce9b749955234d68428a  factory/intake/bonus-library-bridge-page-helpers.json
 ba88caa913d10c453c50eaa75313cfcd018469e5f2acbcbefda45586abae453f  factory/intake/bonus-library-description-meter.json
@@ -612,6 +612,8 @@ d0fb09ad56df264d0da8edb6524d67c3a86c0a44edfe50224d9289a8eacf5bbb  factory/projec
 6acc7e2278eca726c51715ac52c162a4cfcb0f4018f9e6ef542e415f7607cebd  factory/projects/bonus-library-bridge-page-editor/task.json
 e384d2a1efcfff64830a6aa231a4416f13ef553466da6bdccfefc4cbe6d44ddb  factory/projects/bonus-library-bridge-page-editor-v2/intake.json
 2f041502132d6aa70b6c29ecb4bb37ef913eb312ee837f85820b5f55adcb628b  factory/projects/bonus-library-bridge-page-editor-v2/task.json
+7d6bf8a281bd945b47c66bb0da4353966e358f39704f66c0a041a20bd3d83a85  factory/projects/bonus-library-bridge-page-editor-v3/intake.json
+43563a5202461a10df7a4bb086e24118f482b0e37dd7268a9b1ca4096a02665e  factory/projects/bonus-library-bridge-page-editor-v3/task.json
 74332d2af80ac3a8aaa75e431080b7ac7bdf8cc628c4ce9b749955234d68428a  factory/projects/bonus-library-bridge-page-helpers/intake.json
 5c5368c870fb0ee4d2d98fee384b8a61474443949461754e43a988cb3caee063  factory/projects/bonus-library-bridge-page-helpers/task.json
 5ccaf3c312f71525a873b1e68ef32d5a23a09d464120e1f073840719f6634566  factory/projects/bonus-library-bulk-covers/acceptance/library-bulk-covers.acceptance.test.mjs
