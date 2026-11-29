@@ -14,6 +14,17 @@ from .task_queue import LocalTaskQueue
 from .worker import digest
 
 
+def repair_edits_input_limit(builder):
+    """Repair input size that still fits the builder's approved request limit with the rejected edits."""
+    limit = getattr(getattr(builder, 'policy', None), 'max_request_bytes', None)
+    if type(limit) is not int:
+        return None
+    from . import openai_provider as op
+    overhead = (len(op._instructions('task_implementation'))
+                + len(json.dumps(op._decision_schema('task_implementation'))) + 2000)
+    return max(0, int((limit - overhead) / 1.13))  # JSON escaping, as in tests/test_task_fit.
+
+
 class DevelopmentHost:
     def __init__(self, directory, *, task, contract_bytes, snapshot, builder,
                  reviewer, target, builder_cap, reviewer_cap, total_cap,
@@ -65,7 +76,7 @@ class DevelopmentHost:
             repair_reviewer=session.repair_review,
             save_repair_test_evidence=lambda entry, raw, round=1: save_named(
                 'repair-tests.json' if round == 1 else 'repair%d-tests.json' % round, entry, raw),
-            diagnostics=diagnostics)
+            diagnostics=diagnostics, repair_edits_input_limit=repair_edits_input_limit(builder))
         # Only this new attempt's local queue can be enabled by the trusted host.
         self.queue.pause(not enabled)
 

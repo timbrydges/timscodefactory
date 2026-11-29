@@ -6,6 +6,7 @@ The executable composition shipped with this module is offline replay only.
 """
 from dataclasses import asdict
 import json
+import re
 
 from factory_state.model import StateError
 from factory_state.scope import canonical
@@ -15,6 +16,30 @@ from .task_review import TaskReviewProtocol
 from .worker import digest
 from .repository_snapshot import RepositoryFile, RepositorySnapshot
 from .openai_provider import OpenAIProviderProtocolError, PROVIDER_FAILURE_CODES
+
+
+FAILURE_MARKERS = re.compile(r'^\s*not ok\b|AssertionError|\berror\b|Error:|^\s*(expected|actual|operator|location):', re.I)
+
+
+def failure_excerpt(text, limit=3800):
+    """Lines naming failing tests and assertions (node:test TAP, tsc, eslint), bounded.
+
+    A failing ``not ok`` line keeps the YAML block after it (error, expected,
+    actual, location); other error lines keep one line of context.
+    """
+    lines = text.splitlines()
+    picked = set()
+    for i, line in enumerate(lines):
+        if not FAILURE_MARKERS.search(line):
+            continue
+        if not line.strip().startswith('not ok'):
+            picked.update(range(i, min(len(lines), i + 2)))
+            continue
+        for j in range(i, min(len(lines), i + 24)):  # The YAML block ends with '...'.
+            picked.add(j)
+            if j > i and lines[j].strip() == '...':
+                break
+    return '\n'.join(lines[i] for i in sorted(picked))[:limit]
 
 
 def superseded_acceptance_tests(spec, existing):
@@ -38,7 +63,7 @@ class DevelopmentTaskRunner:
                  request_for, sandbox_for, save_artifact, clock,
                  builder_identity, reviewer_identity, enabled=False, delivery=None, save_test_evidence=None,
                  repair_rounds=0, repair_builder=None, repair_reviewer=None, save_repair_test_evidence=None,
-                 diagnostics=None):
+                 diagnostics=None, repair_edits_input_limit=None):
         if type(enabled) is not bool or builder_identity == reviewer_identity:
             raise StateError('explicit activation and distinct identities required')
         self.delivery = json.loads(canonical(delivery)) if delivery is not None else None
@@ -48,6 +73,7 @@ class DevelopmentTaskRunner:
         self.request_for, self.sandbox_for = request_for, sandbox_for
         self.save_artifact, self.clock = save_artifact, clock
         self.save_test_evidence = save_test_evidence
+        self.repair_edits_input_limit = repair_edits_input_limit
         self.builder_identity, self.reviewer_identity = builder_identity, reviewer_identity
         if type(repair_rounds) is not int or repair_rounds not in (0, 1, 2) or (
                 repair_rounds and (repair_builder is None or repair_reviewer is None)):
@@ -104,6 +130,9 @@ class DevelopmentTaskRunner:
                     text = (found.stdout_excerpt + '\n' + found.stderr_excerpt).strip()
                     # Redacted, bounded and untrusted; evidence and repair input only.
                     artifact['test_output_tail'] = text[-1700:]
+                    focused = failure_excerpt(text)
+                    if focused:
+                        artifact['test_failure_excerpt'] = focused
                 except Exception:
                     pass
             if save_evidence is not None:
@@ -161,13 +190,19 @@ class DevelopmentTaskRunner:
                         findings = ['The required repository checks failed (%s, exit code %s). '
                             'Redacted output tail, untrusted:\n%s' % (result['status'],
                             artifact['test_receipt'].get('exit_code'), artifact['test_output_tail'])]
+                        # The tail is often only the summary; name the failing tests and assertions too.
+                        focused = artifact.get('test_failure_excerpt', '')
+                        for start in range(0, len(focused), 1900):
+                            findings.append('Failing tests and errors (part %d), untrusted:\n%s'
+                                            % (start // 1900 + 1, focused[start:start + 1900]))
                     if not findings:
                         break
                     # Bounded repair: findings or failing checks go back; each round runs once.
                     prefix = 'REPAIR_' if round_number == 1 else 'REPAIR%d_' % round_number
                     state['phase'] = prefix + 'BUILDER'
                     turn = protocol.repair_turn(rejected_decision=current, findings=findings,
-                                                round_number=round_number, rounds=self.repair_rounds)
+                                                round_number=round_number, rounds=self.repair_rounds,
+                                                edits_input_limit=self.repair_edits_input_limit)
                     repair = json.loads(canonical(await self.repair_builder(turn)))
                     state['phase'] = prefix + 'PROPOSAL_VALIDATION'
                     protocol.validate_decision(repair)
