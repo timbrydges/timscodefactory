@@ -92,6 +92,25 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(run(self.origin, 'rev-parse', 'factory/pagination-005^').strip(), pinned)
         self.assertEqual(result['branch'], 'factory/pagination-005')
 
+    def test_commit_carries_stage_evidence_that_the_ledger_reads_back(self):
+        journal = {'builder': ('openai', 'gpt-6.1-terra', {'type': 'apply_edits'}, '0.0117'),
+                   'reviewer': ('anthropic', 'claude-opus-5-5', {'verdict': 'APPROVE'}, '0.0503'),
+                   'qa': ('google', 'gemini-3.8-flash', {'verdict': 'APPROVE'}, '0.0114')}
+        for stage, (provider, model, proposal, cost) in journal.items():
+            (self.attempt / f'{stage}.completed.json').write_text(json.dumps(
+                {'provider_family': provider, 'model_id': model, 'proposal': proposal, 'cost_usd': cost}))
+        self.publish()
+        body = run(self.origin, 'log', '-1', '--format=%B', 'factory/pagination-005')
+        self.assertIn('Factory-Total-USD: 0.0734', body)
+        spec = importlib.util.spec_from_file_location('ledger', ROOT/'scripts'/'delivery_ledger.py')
+        ledger = importlib.util.module_from_spec(spec); spec.loader.exec_module(ledger)
+        [record] = ledger.deliveries(ledger.history(self.origin, 'factory/pagination-005'))
+        self.assertEqual(record['attempt'], 'pagination-005')
+        self.assertEqual(record['providers'], ['anthropic', 'google', 'openai'])
+        self.assertEqual([s['outcome'] for s in record['stages']], ['apply_edits', 'APPROVE', 'APPROVE'])
+        self.assertEqual(ledger.summary([record]), {'deliveries': 1, 'with_cost_evidence': 1,
+                                                    'total_usd': '0.0734', 'three_provider_reviews': 1})
+
     def test_contract_acceptance_tests_are_published_unchanged(self):
         content = "import test from 'node:test';\n"
         self.write(packet={'specification': {'objective': 'Browse', 'acceptance_tests': [

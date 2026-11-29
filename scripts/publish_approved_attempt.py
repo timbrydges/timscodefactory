@@ -79,6 +79,29 @@ class Git:
                               capture_output=capture, timeout=300).stdout
 
 
+STAGE_ORDER = ('builder', 'reviewer', 'qa', 'repair_builder', 'repair_reviewer', 'repair_qa',
+               'repair2_builder', 'repair2_reviewer', 'repair2_qa')
+
+
+def stage_evidence(attempt_dir):
+    """Each completed stage's provider, model, verdict or decision and cost, from the attempt journal."""
+    from decimal import Decimal
+    stages, total = [], Decimal(0)
+    for stage in STAGE_ORDER:
+        path = Path(attempt_dir) / f'{stage}.completed.json'
+        if not path.is_file():
+            continue
+        data = json.loads(path.read_text(encoding='utf-8'))
+        proposal = data.get('proposal') or {}
+        outcome = proposal.get('verdict') if stage.endswith(('reviewer', 'qa')) else proposal.get('type')
+        cost = Decimal(str(data.get('cost_usd') or '0'))
+        total += cost
+        stages.append({'stage': stage, 'provider': str(data.get('provider_family', 'openai'))[:20],
+                       'model': str(data.get('model_id', ''))[:64], 'outcome': str(outcome)[:20],
+                       'cost_usd': str(cost)})
+    return stages, str(total)
+
+
 def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=Git, out=print):
     if not ATTEMPT.fullmatch(attempt_id):
         raise ValueError('exact attempt id required')
@@ -129,10 +152,13 @@ def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(item['content'].encode('utf-8'))
         git('add', '--', path)
+    stages, total = stage_evidence(attempt_dir)
     message = (f"{packet['specification'].get('objective', 'Factory change')}\n\n"
                f"Factory attempt {attempt_id}; reviewer verdict APPROVE.\n"
                f"Artifact: {digest(raw)}\nReview input: {packet['review_input_digest']}\n"
-               f"Not merged or deployed by the Factory.")
+               f"Not merged or deployed by the Factory.\n\n"
+               f"Factory-Stages: {json.dumps(stages, separators=(',', ':'), sort_keys=True)}\n"
+               f"Factory-Total-USD: {total}")
     git('commit', '--quiet', '-m', message)
     git('push', '--quiet', 'origin', f'HEAD:refs/heads/{branch}')
     url = f'https://github.com/{REPOSITORY}/compare/{packet["target_commit"][:12]}...{branch}?expand=1'
