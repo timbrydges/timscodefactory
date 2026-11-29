@@ -8,6 +8,7 @@ Nothing enters the build loop until ``approve`` receives the owner's exact
 phrase, which binds the contract digest; ``write_approved`` then writes the task.
 The module makes no network request and calls no model.
 """
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -30,7 +31,10 @@ CRITERIA = {'exports': {'module', 'names'},
             'source_excludes': {'path', 'text'}}
 IDEA_FIELDS = {'idea_id', 'repository', 'target_commit', 'source_manifest_digest', 'objective',
                'requirements', 'allowed_paths', 'builder_test', 'acceptance'}
-OPTIONAL = {'regression_acceptance_tests', 'source_file_bytes', 'model', 'input_class', 'depends_on'}
+OPTIONAL = {'regression_acceptance_tests', 'source_file_bytes', 'model', 'input_class', 'depends_on',
+            'schema_migration', 'reference_files'}
+MIGRATION = re.compile(r'supabase/migrations/[0-9]{14}_[a-z0-9_]{1,80}\.sql')
+REFERENCE_LIMIT = 24000
 REVIEWER = 'claude-opus-5-5'
 QA = 'gemini-3.8-flash'
 CONSTRAINTS = ['No schema migrations', 'No new services', 'No credential changes',
@@ -96,6 +100,22 @@ def validate_idea(idea):
             if _path(criterion['path']) not in allowed:
                 raise ValueError('source criteria must target an allowed path')
             _text(criterion['text'], 400)
+    if 'schema_migration' in idea and idea['schema_migration'] is not True:
+        raise ValueError('schema_migration may only be true')
+    references = idea.get('reference_files', {})
+    if type(references) is not dict or len(references) > 4:
+        raise ValueError('at most four reference files')
+    if sum(len(v) for v in references.values() if type(v) is str) > REFERENCE_LIMIT:
+        raise ValueError('reference files are too large')
+    for path, content in references.items():
+        if _path(path) not in allowed or type(content) is not str or not content.strip():
+            raise ValueError('reference files must be nonempty allowed paths')
+    for path in allowed:
+        if path.startswith('supabase/'):
+            # A schema change is explicit, owner-applied, and exact.
+            if (idea.get('schema_migration') is not True or not MIGRATION.fullmatch(path)
+                    or path not in references):
+                raise ValueError('a migration needs schema_migration and its exact reference file')
     for dependency in idea.get('depends_on', []):
         if type(dependency) is not str or not TASK_ID.fullmatch(dependency):
             raise ValueError('dependencies must be task ids')
@@ -112,6 +132,7 @@ def acceptance_test(task_id, criteria):
     lines = [f'// Factory-owned acceptance tests for {task_id}, generated from its approved idea.',
              '// The builder must make these pass and cannot edit them.',
              "import assert from 'node:assert/strict';",
+             "import { createHash } from 'node:crypto';",
              "import { readFileSync } from 'node:fs';",
              "import test from 'node:test';"]
     aliases = {}
@@ -131,6 +152,10 @@ def acceptance_test(task_id, criteria):
             body = [f"  assert.equal(typeof {aliases[c['module']]}.{c['function']}, 'function');",
                     f"  assert.deepEqual(await {aliases[c['module']]}.{c['function']}(...{json.dumps(c['args'])}), "
                     f"{json.dumps(c['expect'])});"]
+        elif kind == 'file_sha256':
+            name = f"{c['path']} matches the approved reference file"
+            body = [f"  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + {json.dumps(c['path'])}, "
+                    f"import.meta.url))).digest('hex'), {json.dumps(c['sha256'])});"]
         else:
             verb = 'contains' if kind == 'source_contains' else 'does not contain'
             name = f"{c['path']} {verb} {json.dumps(c['text'])}"
@@ -159,18 +184,27 @@ def draft(idea):
     validate_idea(idea)
     task_id = 'bonus-library-' + idea['idea_id'].removeprefix('bonus-library-')
     path = acceptance_path(task_id)
+    references = dict(idea.get('reference_files', {}))
+    criteria = [*idea['acceptance'], *({'type': 'file_sha256', 'path': path,
+        'sha256': hashlib.sha256(content.encode('utf-8')).hexdigest()} for path, content in sorted(references.items()))]
+    constraints = list(CONSTRAINTS)
+    if idea.get('schema_migration'):
+        constraints[0] = ('Schema changes only through the migration file named here; '
+                          'the owner applies it in Supabase before release')
     task = {
         'schema_version': 1, 'task_id': task_id, 'repository': idea['repository'],
         'objective': idea['objective'], 'status': 'OFFLINE_PREPARATION',
         'provider_strategy': 'openai_builder_anthropic_inspector_google_qa',
         'deliverable': 'Reviewable pull request with passing tests; no merge or deployment.',
         'requirements': [*idea['requirements'],
+            *(f"Create {p} with exactly the content given in reference_files[{json.dumps(p)}], byte for byte "
+              "(the acceptance test checks its SHA-256)." for p in sorted(references)),
             f"Write regression tests in {idea['builder_test']}; the Factory-owned tests in {path} must pass unchanged."],
-        'acceptance_tests': [{'path': path, 'content': acceptance_test(task_id, idea['acceptance'])}],
+        'acceptance_tests': [{'path': path, 'content': acceptance_test(task_id, criteria)}],
         'acceptance_tests_note': 'Generated from the approved idea; run unchanged in the sandbox after the repository checks.',
         'regression_acceptance_tests': list(idea.get('regression_acceptance_tests', [])),
         'builder_test_path': idea['builder_test'],
-        'constraints': list(CONSTRAINTS),
+        'constraints': constraints,
         'execution_authorized': False, 'spending_authorized': False,
         'signing_authorized': False, 'release_authorized': False,
         'target_commit': idea['target_commit'], 'source_manifest_digest': idea['source_manifest_digest'],
@@ -185,6 +219,8 @@ def draft(idea):
             task[key] = idea[key]
     if idea.get('depends_on'):
         task['depends_on'] = list(idea['depends_on'])
+    if references:
+        task['reference_files'] = references
     return {'kind': 'factory_task_intake_v1', 'status': PENDING, 'idea': idea, 'task': task,
             'contract_digest': contract_digest(task), 'approved_by': None}
 
