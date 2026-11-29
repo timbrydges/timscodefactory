@@ -67,7 +67,7 @@ provider families (OpenAI builder, Anthropic Inspector, Google QA). QA has its
 own pinned cap (equal to the reviewer cap), key `FACTORY_GOOGLE_API_KEY` and
 prices (`--qa-input-price`, `--qa-output-price`); a standard attempt's total
 becomes US$3.00 and a large one US$5.25. Generated tasks use both reviewers.
-Live use needs the owner's Google AI Studio key; no live QA has run yet.
+First live use: title-meter-001 (2026-11-29), with OpenAI builder, Anthropic Inspector and Google QA all approving, US$0.075, merged as bonus-library#58. Google keys may use the classic `AIza` or the newer `AQ.` format.
 
 ### From idea to ordered tasks
 
@@ -109,9 +109,8 @@ the previous one by digest.
 
 ### Owner actions still required
 
-1. Google AI Studio API key for QA (`FACTORY_GOOGLE_API_KEY` or the secret
-   `tims-software-factory/provider/google/qa`) and the checked
-   `gemini-3.8-flash` price. The Anthropic key is in use since 2026-11-27.
+1. All three provider keys are in use (OpenAI, Anthropic since 2026-11-27,
+   Google since 2026-11-29); for unattended runs store them as secrets.
 2. An unattended host with Docker and the runner root, then the activation
    record; until then runs stay owner-started.
 3. `VERCEL_TOKEN` and AWS credentials where the release script runs, then a
