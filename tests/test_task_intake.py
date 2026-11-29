@@ -187,5 +187,52 @@ class IntakeCompositionTests(unittest.TestCase):
             compose_bonus_host('unused', **{**options, 'expected_pins': no_reviewer})
 
 
+class MigrationIdeaTests(unittest.TestCase):
+    SQL = 'create table public.example (id uuid primary key);\n'
+    PATH = 'supabase/migrations/20261130000000_example.sql'
+
+    def idea(self, **overrides):
+        idea = {**copy.deepcopy(IDEA), 'idea_id': 'example-schema',
+                'allowed_paths': [self.PATH, 'tests/example-schema.test.mjs'],
+                'builder_test': 'tests/example-schema.test.mjs',
+                'acceptance': [{'type': 'source_contains', 'path': self.PATH, 'text': 'create table public.example'}],
+                'schema_migration': True, 'reference_files': {self.PATH: self.SQL}}
+        idea.update(overrides)
+        return idea
+
+    def test_migrations_need_the_flag_an_exact_reference_and_a_migration_name(self):
+        for overrides in ({'schema_migration': False}, {'reference_files': {}},
+                          {'allowed_paths': ['supabase/seed.sql', 'tests/example-schema.test.mjs'],
+                           'reference_files': {'supabase/seed.sql': 'x'}}):
+            with self.subTest(overrides=list(overrides)), self.assertRaises(ValueError):
+                task_intake.draft(self.idea(**overrides))
+        idea = self.idea(); del idea['schema_migration']
+        with self.assertRaises(ValueError):
+            task_intake.draft(idea)
+        with self.assertRaises(ValueError):  # Reference files must be allowed paths.
+            task_intake.draft(self.idea(reference_files={self.PATH: self.SQL, 'src/other.ts': 'x'}))
+
+    def test_draft_names_the_owner_applied_migration_and_carries_the_reference(self):
+        task = task_intake.draft(self.idea())['task']
+        self.assertIn('owner applies it in Supabase', task['constraints'][0])
+        self.assertNotIn('No schema migrations', task['constraints'])
+        self.assertEqual(task['reference_files'], {self.PATH: self.SQL})
+        self.assertTrue(any('byte for byte' in r for r in task['requirements']))
+
+    @unittest.skipUnless(node_available(), 'node is required to run the generated tests')
+    def test_generated_hash_check_accepts_only_the_exact_file(self):
+        test = task_intake.draft(self.idea())['task']['acceptance_tests'][0]
+        for content, fails in ((self.SQL, False), (self.SQL.replace('uuid', 'text'), True)):
+            with self.subTest(fails=fails), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / self.PATH).parent.mkdir(parents=True)
+                (root / self.PATH).write_text(content)
+                (root / test['path']).parent.mkdir(parents=True)
+                (root / test['path']).write_text(test['content'])
+                run = subprocess.run(['node', '--test', test['path']], cwd=root, capture_output=True,
+                                     text=True, timeout=60)
+                self.assertEqual(run.returncode != 0, fails, run.stdout[-1500:])
+
+
 if __name__ == '__main__':
     unittest.main()

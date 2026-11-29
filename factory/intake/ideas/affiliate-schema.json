@@ -1,0 +1,43 @@
+{
+  "idea_id": "affiliate-schema",
+  "repository": "timbrydges/bonus-library",
+  "target_commit": "14fa13a63f353163d1f4cd82426165b5df4ed2ec",
+  "source_manifest_digest": "sha256:32d58cc532d6b000218565b5918870cea8b9f5bd0bf17bca280415bbf77daf95",
+  "objective": "Add the affiliate tables: bridge pages, the bonuses shown on each page, and network sale notifications, owner-only with server-generated secret tokens.",
+  "requirements": [
+    "This task adds only the database migration; no application code changes.",
+    "Write tests/affiliate-schema.test.mjs that reads the migration file and asserts that row level security is enabled on all three new tables and that anon is granted nothing."
+  ],
+  "allowed_paths": [
+    "supabase/migrations/20261130000000_affiliate_bridge_pages.sql",
+    "tests/affiliate-schema.test.mjs"
+  ],
+  "builder_test": "tests/affiliate-schema.test.mjs",
+  "model": "gpt-6.1-terra",
+  "schema_migration": true,
+  "reference_files": {
+    "supabase/migrations/20261130000000_affiliate_bridge_pages.sql": "-- Affiliate bridge pages: the owner's promotion pages, the bonuses shown on each,\n-- and the affiliate network's sale notifications. Owner-only; public reads and\n-- webhook writes come later through narrow security-definer functions.\ncreate table public.bridge_pages (\n  id uuid primary key default gen_random_uuid(),\n  owner_id uuid not null references auth.users(id) on delete restrict,\n  slug text not null unique check (slug ~ '^[a-z0-9][a-z0-9-]{2,62}$'),\n  network text not null check (network in ('warriorplus', 'jvzoo')),\n  product_name text not null check (char_length(product_name) between 1 and 160),\n  affiliate_url text not null check (affiliate_url ~ '^https://[^[:space:]]+$' and char_length(affiliate_url) <= 500),\n  headline text not null default '' check (char_length(headline) <= 200),\n  body text not null default '' check (char_length(body) <= 4000),\n  delivery_token text not null unique\n    default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),\n  webhook_token text not null unique\n    default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),\n  published boolean not null default false,\n  created_at timestamptz not null default now(),\n  updated_at timestamptz not null default now()\n);\n\ncreate table public.bridge_page_bonuses (\n  page_id uuid not null references public.bridge_pages(id) on delete cascade,\n  item_id uuid not null references public.library_items(id) on delete restrict,\n  owner_id uuid not null references auth.users(id) on delete restrict,\n  position integer not null default 0 check (position between 0 and 99),\n  primary key (page_id, item_id)\n);\n\ncreate table public.affiliate_sales (\n  id uuid primary key default gen_random_uuid(),\n  page_id uuid not null references public.bridge_pages(id) on delete restrict,\n  owner_id uuid not null references auth.users(id) on delete restrict,\n  network text not null check (network in ('warriorplus', 'jvzoo')),\n  sale_id text not null check (char_length(sale_id) between 1 and 200),\n  event text not null check (event in ('sale', 'refund', 'other')),\n  buyer_email text check (buyer_email is null or char_length(buyer_email) <= 320),\n  payload jsonb not null default '{}'::jsonb check (pg_column_size(payload) <= 16384),\n  received_at timestamptz not null default now(),\n  unique (page_id, sale_id, event)\n);\n\nalter table public.bridge_pages enable row level security;\nalter table public.bridge_page_bonuses enable row level security;\nalter table public.affiliate_sales enable row level security;\n\nrevoke all on public.bridge_pages from anon, authenticated;\nrevoke all on public.bridge_page_bonuses from anon, authenticated;\nrevoke all on public.affiliate_sales from anon, authenticated;\n\n-- Column grants: the delivery and webhook tokens are server-generated secrets the\n-- owner can read but never choose or change.\ngrant select on public.bridge_pages to authenticated;\ngrant insert (owner_id, slug, network, product_name, affiliate_url, headline, body, published)\n  on public.bridge_pages to authenticated;\ngrant update (slug, network, product_name, affiliate_url, headline, body, published, updated_at)\n  on public.bridge_pages to authenticated;\ngrant select, insert, delete on public.bridge_page_bonuses to authenticated;\ngrant select on public.affiliate_sales to authenticated;\n\ncreate policy \"owner_select_bridge_pages\" on public.bridge_pages for select to authenticated\nusing (private.is_bonus_library_owner() and owner_id = (select auth.uid()));\ncreate policy \"owner_insert_bridge_pages\" on public.bridge_pages for insert to authenticated\nwith check (private.is_bonus_library_owner() and owner_id = (select auth.uid()));\ncreate policy \"owner_update_bridge_pages\" on public.bridge_pages for update to authenticated\nusing (private.is_bonus_library_owner() and owner_id = (select auth.uid()))\nwith check (private.is_bonus_library_owner() and owner_id = (select auth.uid()));\n\ncreate policy \"owner_select_bridge_page_bonuses\" on public.bridge_page_bonuses for select to authenticated\nusing (private.is_bonus_library_owner() and owner_id = (select auth.uid()));\ncreate policy \"owner_insert_bridge_page_bonuses\" on public.bridge_page_bonuses for insert to authenticated\nwith check (\n  private.is_bonus_library_owner() and owner_id = (select auth.uid())\n  and exists (select 1 from public.bridge_pages p where p.id = page_id and p.owner_id = (select auth.uid()))\n  and exists (select 1 from public.library_items i where i.id = item_id and i.owner_id = (select auth.uid()))\n);\ncreate policy \"owner_delete_bridge_page_bonuses\" on public.bridge_page_bonuses for delete to authenticated\nusing (private.is_bonus_library_owner() and owner_id = (select auth.uid()));\n\ncreate policy \"owner_select_affiliate_sales\" on public.affiliate_sales for select to authenticated\nusing (private.is_bonus_library_owner() and owner_id = (select auth.uid()));\n"
+  },
+  "acceptance": [
+    {
+      "type": "source_contains",
+      "path": "supabase/migrations/20261130000000_affiliate_bridge_pages.sql",
+      "text": "alter table public.bridge_pages enable row level security;"
+    },
+    {
+      "type": "source_contains",
+      "path": "supabase/migrations/20261130000000_affiliate_bridge_pages.sql",
+      "text": "alter table public.affiliate_sales enable row level security;"
+    },
+    {
+      "type": "source_contains",
+      "path": "supabase/migrations/20261130000000_affiliate_bridge_pages.sql",
+      "text": "revoke all on public.affiliate_sales from anon, authenticated;"
+    },
+    {
+      "type": "source_excludes",
+      "path": "supabase/migrations/20261130000000_affiliate_bridge_pages.sql",
+      "text": "to anon"
+    }
+  ]
+}

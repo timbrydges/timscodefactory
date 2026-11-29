@@ -78,7 +78,10 @@ First live use: title-meter-001 (2026-11-29), with OpenAI builder, Anthropic Ins
   then writes the task. Prepare refuses generated tasks not approved in that
   exact form. Criteria are `exports`, `returns`, `source_contains` and
   `source_excludes`; turning free text into an idea is still done by the
-  assistant or the owner.
+  assistant or the owner. An idea may change the schema only with
+  `"schema_migration": true` and the migration's exact text in
+  `reference_files`; the generated test checks its SHA-256, and the owner
+  applies the SQL in Supabase before release.
 - `task_plan.py` estimates each idea's largest request with the task-fit
   calibration, chooses the input class, splits an idea that fits neither
   (library modules first, wiring last) and orders tasks topologically; tasks
