@@ -290,6 +290,7 @@ class FailedChecksRepairTests(unittest.TestCase):
         r.sandbox_for = lambda candidate: Sandbox()
         r.diagnostics = self.diagnostics
         r.repair_edits_input_limit = 100000
+        r.repair_output_token_limit = 16384
 
     def test_failed_checks_feed_one_repair_then_review(self):
         result = self.base.tick()
@@ -309,6 +310,7 @@ class FailedChecksRepairTests(unittest.TestCase):
         repair = self.base.repair_turns[0]['repair']
         self.assertTrue(repair['rejected_edits'])
         self.assertIn('repository checks', repair['instruction'])
+        self.assertIn('output limit is 16384 tokens', repair['instruction'])
         self.assertEqual(self.base.artifacts[0]['first_round']['result']['status'], 'TESTS_FAILED')
 
     def test_rejected_edits_are_left_out_when_they_would_exceed_the_request_limit(self):

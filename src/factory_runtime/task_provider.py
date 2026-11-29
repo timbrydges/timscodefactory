@@ -95,7 +95,7 @@ class TaskImplementationProtocol:
     def input_digest(self):
         return digest(self._raw)
 
-    def repair_turn(self, *, rejected_decision, findings, round_number=1, rounds=1, edits_input_limit=None):
+    def repair_turn(self, *, rejected_decision, findings, round_number=1, rounds=1, edits_input_limit=None, output_token_limit=None):
         """One bounded repair request: original inputs plus untrusted review findings.
 
         The builder must return a complete replacement proposal against the same
@@ -122,6 +122,14 @@ class TaskImplementationProtocol:
                 'original files that resolves every finding, or escalate. '
                 'This is repair %d of %d.' % (round_number, rounds)),
         }
+        if type(output_token_limit) is int and output_token_limit > 0:
+            # Without the number, builders escalate repairs as "too large to fit" by guesswork.
+            size = len(canonical(rejected_decision))
+            turn['repair']['instruction'] += (
+                ' Your output limit is %d tokens (about %d characters). The rejected proposal was '
+                '%d characters, so a corrected complete proposal of similar size fits: keep the '
+                'unchanged edits, change what the findings require, and escalate only when '
+                'information you need is missing.' % (output_token_limit, output_token_limit * 3, size))
         if len(canonical(turn)) > 72000:
             raise StateError('repair input exceeds byte limit')
         # Resend the rejected edits when they fit, so the builder can see what failed;

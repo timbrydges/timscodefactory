@@ -1,0 +1,78 @@
+{
+  "acceptance_tests": [
+    {
+      "content": "// Factory-owned acceptance tests for bonus-library-bridge-page-editor-v3, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/app/dashboard/bridge-page-editor.tsx contains \\\"\\\\\\\"use client\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"\\\"use client\\\"\"));\n});\n\ntest(\"2. src/app/dashboard/bridge-page-editor.tsx contains \\\"export function BridgePageEditor(\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"export function BridgePageEditor(\"));\n});\n\ntest(\"3. src/app/dashboard/bridge-page-editor.tsx contains \\\"from \\\\\\\"@/lib/bridge-page\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"from \\\"@/lib/bridge-page\\\"\"));\n});\n\ntest(\"4. src/app/dashboard/bridge-page-editor.tsx contains \\\".from(\\\\\\\"bridge_pages\\\\\\\")\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\".from(\\\"bridge_pages\\\")\"));\n});\n\ntest(\"5. src/app/dashboard/bridge-page-editor.tsx contains \\\".from(\\\\\\\"bridge_page_bonuses\\\\\\\")\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\".from(\\\"bridge_page_bonuses\\\")\"));\n});\n\ntest(\"6. src/app/dashboard/bridge-page-editor.tsx contains \\\"validateBridgePage(\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"validateBridgePage(\"));\n});\n\ntest(\"7. src/app/dashboard/bridge-page-editor.tsx contains \\\"Buyer Bonus URL\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"Buyer Bonus URL\"));\n});\n\ntest(\"8. src/app/dashboard/bridge-page-editor.tsx contains \\\"Webhook (IPN) URL\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"Webhook (IPN) URL\"));\n});\n\ntest(\"9. src/app/dashboard/bridge-page-editor.tsx does not contain \\\"delivery_token:\\\"\", async () => {\n  assert.equal(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"delivery_token:\"), false);\n});\n\ntest(\"10. src/app/dashboard/bridge-page-editor.tsx does not contain \\\"webhook_token:\\\"\", async () => {\n  assert.equal(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"webhook_token:\"), false);\n});\n\ntest(\"11. src/app/dashboard/page.tsx contains \\\"import { BridgePageEditor } from \\\\\\\"@/app/dashboard/bridge-page-editor\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/page.tsx\").includes(\"import { BridgePageEditor } from \\\"@/app/dashboard/bridge-page-editor\\\"\"));\n});\n\ntest(\"12. src/app/dashboard/page.tsx contains \\\"<h2>Bridge pages</h2>\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/page.tsx\").includes(\"<h2>Bridge pages</h2>\"));\n});\n\ntest(\"13. src/app/dashboard/page.tsx contains \\\"<BridgePageEditor\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/page.tsx\").includes(\"<BridgePageEditor\"));\n});\n\ntest(\"14. src/lib/bridge-page.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/lib/bridge-page.ts\", import.meta.url))).digest('hex'), \"7972dc25e35e016734e9962efc2aa98b01716fa176ab30bf6d11df987b7a959e\");\n});\n\ntest(\"15. src/app/dashboard/archive-control.tsx matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/app/dashboard/archive-control.tsx\", import.meta.url))).digest('hex'), \"d37dde7a829fd216fb86ab3de52805c75a895f49d3d52c2252dbc34670c0918c\");\n});\n\ntest(\"16. src/lib/supabase/client.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/lib/supabase/client.ts\", import.meta.url))).digest('hex'), \"8317fec273b554a10f9d6b18f701a3a5e73c21a955ffedb8096197879ef118a3\");\n});\n\ntest(\"17. src/lib/supabase/server.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/lib/supabase/server.ts\", import.meta.url))).digest('hex'), \"8216169fd7b10c6203ddb94ad32aced7b88089562c77207280593affe128527c\");\n});\n",
+      "path": "tests/factory-acceptance/bridge-page-editor-v3.acceptance.test.mjs"
+    }
+  ],
+  "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+  "allowed_paths": [
+    "src/app/dashboard/bridge-page-editor.tsx",
+    "src/app/dashboard/page.tsx",
+    "tests/bridge-page-editor.test.mjs",
+    "src/lib/bridge-page.ts",
+    "src/app/dashboard/archive-control.tsx",
+    "src/lib/supabase/client.ts",
+    "src/lib/supabase/server.ts"
+  ],
+  "builder_test_path": "tests/bridge-page-editor.test.mjs",
+  "constraints": [
+    "No schema migrations",
+    "No new services",
+    "No credential changes",
+    "No production writes",
+    "No network calls"
+  ],
+  "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+  "depends_on": [
+    "bridge-page-helpers"
+  ],
+  "execution_authorized": false,
+  "input_class": "large",
+  "intake_id": "bridge-page-editor-v3",
+  "model": "gpt-6.1-terra",
+  "objective": "Let the owner create and publish affiliate bridge pages from the dashboard and copy each page's Buyer Bonus URL and webhook URL.",
+  "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+  "qa_model": "gemini-3.8-flash",
+  "reference_paths": [
+    "src/lib/bridge-page.ts",
+    "src/app/dashboard/archive-control.tsx",
+    "src/lib/supabase/client.ts",
+    "src/lib/supabase/server.ts"
+  ],
+  "regression_acceptance_tests": [
+    "tests/factory-acceptance/bridge-page-helpers.acceptance.test.mjs",
+    "tests/factory-acceptance/library-page.acceptance.test.mjs",
+    "tests/factory-acceptance/library-bulk-covers.acceptance.test.mjs",
+    "tests/factory-acceptance/library-archive.acceptance.test.mjs",
+    "tests/factory-acceptance/library-toolbar.acceptance.test.mjs"
+  ],
+  "release_authorized": false,
+  "repository": "timbrydges/bonus-library",
+  "requirements": [
+    "The Supabase clients are untyped (there are no generated database types): use the table and column names exactly as given here, and type query results locally where needed. src/lib/bridge-page.ts, archive-control.tsx and the two Supabase client files are shown for reference.",
+    "Create src/app/dashboard/bridge-page-editor.tsx, a \"use client\" component: export function BridgePageEditor({ ownerId, origin, pages, items }: { ownerId: string; origin: string; pages: BridgePageSummary[]; items: { id: string; title: string }[] }). Export type BridgePageSummary = { id: string; slug: string; network: BridgeNetwork; productName: string; published: boolean; deliveryToken: string; webhookToken: string; bonusCount: number }.",
+    "Import { BRIDGE_NETWORKS, slugifyBridgePage, validateBridgePage, buyerBonusUrl, webhookUrl, type BridgeNetwork } from \"@/lib/bridge-page\" and { createClient } from \"@/lib/supabase/client\". Follow archive-control.tsx for the save pattern (createClient(), error message in an aria-live span, router.refresh() in startTransition).",
+    "Create form: Product name (the page name defaults to slugifyBridgePage(productName) until edited), Page name, Network select (WarriorPlus / JVZoo), Affiliate link, Headline, Text (textarea), and one checkbox per item in items. Show validateBridgePage(...) messages and do not save while there are any; require at least one bonus.",
+    "On save: insert into \"bridge_pages\" { owner_id: ownerId, slug, network, product_name, affiliate_url, headline, body } with .select(\"id\").single(), then insert one \"bridge_page_bonuses\" row per chosen item { page_id, item_id, owner_id: ownerId, position } in checkbox order. Never send delivery_token or webhook_token; the database generates them. If the bonus insert fails, keep the page (pages cannot be deleted; it stays an unpublished draft) and show the error; do not retry.",
+    "List pages: for each page show productName, /b/{slug}, Published or Draft, bonusCount, a Publish/Unpublish button (update bridge_pages set published, eq id and owner_id), the label \"Buyer Bonus URL\" with buyerBonusUrl(origin, deliveryToken) in a read-only input, and for warriorplus pages the label \"Webhook (IPN) URL\" with webhookUrl(origin, network, webhookToken) in a read-only input.",
+    "In src/app/dashboard/page.tsx: add the import statement import { BridgePageEditor } from \"@/app/dashboard/bridge-page-editor\" exactly as written, on its own line (do not merge other names into it; import BridgePageSummary with a separate import type statement). Read bridge_pages (id,slug,network,product_name,published,delivery_token,webhook_token) for the owner, ordered by created_at desc, and bridge_page_bonuses (page_id) to count bonuses per page. Eligible items: library items with status approved and archived_at null. Origin: the request origin from next/headers (x-forwarded-proto and host), defaulting to https://bonus-library.vercel.app. After the Recent items section render <section><h2>Bridge pages</h2><BridgePageEditor ... /></section>. Change nothing else; use anchored edits.",
+    "Reference only, shown so the code can match them; do not change: src/lib/bridge-page.ts, src/app/dashboard/archive-control.tsx, src/lib/supabase/client.ts, src/lib/supabase/server.ts.",
+    "Write regression tests in tests/bridge-page-editor.test.mjs; the Factory-owned tests in tests/factory-acceptance/bridge-page-editor-v3.acceptance.test.mjs must pass unchanged."
+  ],
+  "reviewer_model": "claude-opus-5-5",
+  "schema_version": 1,
+  "signing_authorized": false,
+  "source_file_bytes": {
+    "src/app/dashboard/archive-control.tsx": 1473,
+    "src/app/dashboard/page.tsx": 12596,
+    "src/lib/bridge-page.ts": 1700,
+    "src/lib/supabase/client.ts": 222,
+    "src/lib/supabase/server.ts": 693
+  },
+  "source_manifest_digest": "sha256:878cb4dd9dec76c180e6b354c5a7574d7d338e172241861de23ec0d56d5053dc",
+  "spending_authorized": false,
+  "status": "OFFLINE_PREPARATION",
+  "target_commit": "0b3f3aca7607cb984b1ab7ddb0608f9f4513f522",
+  "task_id": "bonus-library-bridge-page-editor-v3"
+}
