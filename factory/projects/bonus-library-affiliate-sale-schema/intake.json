@@ -1,0 +1,101 @@
+{
+  "approved_by": "tim_brydges",
+  "contract_digest": "sha256:30ae9c70583c0cf6d9c35d0966b537d2effb4dd784bdeea19775f0ea88b6bd78",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+        "text": "where webhook_token = p_webhook_token and network = p_network;",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+        "text": "on conflict (page_id, sale_id, event) do nothing;",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+        "text": "revoke all on function public.record_affiliate_sale(text, text, text, text, text, jsonb) from public;",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+        "text": "delivery_token",
+        "type": "source_excludes"
+      }
+    ],
+    "allowed_paths": [
+      "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+      "tests/affiliate-sale-schema.test.mjs"
+    ],
+    "builder_test": "tests/affiliate-sale-schema.test.mjs",
+    "idea_id": "affiliate-sale-schema",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Add the narrow write path for affiliate sale notifications: a function that records a sale or refund for the page owning a secret webhook token, once per sale and event.",
+    "reference_files": {
+      "supabase/migrations/20261202000000_affiliate_sale_ipn.sql": "-- Affiliate sale notifications: the network posts to the page's secret webhook URL;\n-- this narrow security-definer function is the only write path for visitors (anon).\n-- It accepts only a known webhook token on the matching network, never returns\n-- page data, and records each (page, sale, event) once.\ncreate or replace function public.record_affiliate_sale(\n  p_webhook_token text,\n  p_network text,\n  p_sale_id text,\n  p_event text,\n  p_buyer_email text,\n  p_payload jsonb\n)\nreturns boolean\nlanguage plpgsql\nvolatile\nsecurity definer\nset search_path = ''\nas $$\ndeclare\n  v_page record;\nbegin\n  if p_webhook_token is null or char_length(p_webhook_token) <> 64\n     or p_sale_id is null or char_length(p_sale_id) not between 1 and 200\n     or p_event not in ('sale', 'refund', 'other') then\n    return false;\n  end if;\n  select id, owner_id into v_page\n  from public.bridge_pages\n  where webhook_token = p_webhook_token and network = p_network;\n  if not found then\n    return false;\n  end if;\n  insert into public.affiliate_sales (page_id, owner_id, network, sale_id, event, buyer_email, payload)\n  values (v_page.id, v_page.owner_id, p_network, p_sale_id, p_event,\n          nullif(lower(btrim(left(coalesce(p_buyer_email, ''), 320))), ''),\n          coalesce(p_payload, '{}'::jsonb))\n  on conflict (page_id, sale_id, event) do nothing;\n  return true;\nend;\n$$;\n\nrevoke all on function public.record_affiliate_sale(text, text, text, text, text, jsonb) from public;\ngrant execute on function public.record_affiliate_sale(text, text, text, text, text, jsonb) to anon, authenticated;\n"
+    },
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "This task adds only the database migration; no application code changes.",
+      "Write tests/affiliate-sale-schema.test.mjs that reads the migration file and asserts the function is security definer with set search_path = '', that execute is revoked from public and granted to anon and authenticated, that it checks the token and network together, and that duplicates use on conflict do nothing."
+    ],
+    "schema_migration": true,
+    "source_file_bytes": {},
+    "source_manifest_digest": "sha256:d2bb0e750a7c939fc3831fc1dcd56fed00b06b1c5a9f8c7fd270b20169f40367",
+    "target_commit": "7540ba9c25ca47a7a29224e741e18c5b121293c5"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "APPROVED",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-affiliate-sale-schema, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. supabase/migrations/20261202000000_affiliate_sale_ipn.sql contains \\\"where webhook_token = p_webhook_token and network = p_network;\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261202000000_affiliate_sale_ipn.sql\").includes(\"where webhook_token = p_webhook_token and network = p_network;\"));\n});\n\ntest(\"2. supabase/migrations/20261202000000_affiliate_sale_ipn.sql contains \\\"on conflict (page_id, sale_id, event) do nothing;\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261202000000_affiliate_sale_ipn.sql\").includes(\"on conflict (page_id, sale_id, event) do nothing;\"));\n});\n\ntest(\"3. supabase/migrations/20261202000000_affiliate_sale_ipn.sql contains \\\"revoke all on function public.record_affiliate_sale(text, text, text, text, text, jsonb) from public;\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261202000000_affiliate_sale_ipn.sql\").includes(\"revoke all on function public.record_affiliate_sale(text, text, text, text, text, jsonb) from public;\"));\n});\n\ntest(\"4. supabase/migrations/20261202000000_affiliate_sale_ipn.sql does not contain \\\"delivery_token\\\"\", async () => {\n  assert.equal(source(\"supabase/migrations/20261202000000_affiliate_sale_ipn.sql\").includes(\"delivery_token\"), false);\n});\n\ntest(\"5. supabase/migrations/20261202000000_affiliate_sale_ipn.sql matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"supabase/migrations/20261202000000_affiliate_sale_ipn.sql\", import.meta.url))).digest('hex'), \"461bd62dff952e4627d908c78e209879daf084b7e8498ee196c88a79270ae030\");\n});\n",
+        "path": "tests/factory-acceptance/affiliate-sale-schema.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+      "tests/affiliate-sale-schema.test.mjs"
+    ],
+    "builder_test_path": "tests/affiliate-sale-schema.test.mjs",
+    "constraints": [
+      "Schema changes only through the migration file named here; the owner applies it in Supabase before release",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "affiliate-sale-schema",
+    "model": "gpt-6.1-terra",
+    "objective": "Add the narrow write path for affiliate sale notifications: a function that records a sale or refund for the page owning a secret webhook token, once per sale and event.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_files": {
+      "supabase/migrations/20261202000000_affiliate_sale_ipn.sql": "-- Affiliate sale notifications: the network posts to the page's secret webhook URL;\n-- this narrow security-definer function is the only write path for visitors (anon).\n-- It accepts only a known webhook token on the matching network, never returns\n-- page data, and records each (page, sale, event) once.\ncreate or replace function public.record_affiliate_sale(\n  p_webhook_token text,\n  p_network text,\n  p_sale_id text,\n  p_event text,\n  p_buyer_email text,\n  p_payload jsonb\n)\nreturns boolean\nlanguage plpgsql\nvolatile\nsecurity definer\nset search_path = ''\nas $$\ndeclare\n  v_page record;\nbegin\n  if p_webhook_token is null or char_length(p_webhook_token) <> 64\n     or p_sale_id is null or char_length(p_sale_id) not between 1 and 200\n     or p_event not in ('sale', 'refund', 'other') then\n    return false;\n  end if;\n  select id, owner_id into v_page\n  from public.bridge_pages\n  where webhook_token = p_webhook_token and network = p_network;\n  if not found then\n    return false;\n  end if;\n  insert into public.affiliate_sales (page_id, owner_id, network, sale_id, event, buyer_email, payload)\n  values (v_page.id, v_page.owner_id, p_network, p_sale_id, p_event,\n          nullif(lower(btrim(left(coalesce(p_buyer_email, ''), 320))), ''),\n          coalesce(p_payload, '{}'::jsonb))\n  on conflict (page_id, sale_id, event) do nothing;\n  return true;\nend;\n$$;\n\nrevoke all on function public.record_affiliate_sale(text, text, text, text, text, jsonb) from public;\ngrant execute on function public.record_affiliate_sale(text, text, text, text, text, jsonb) to anon, authenticated;\n"
+    },
+    "regression_acceptance_tests": [],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "This task adds only the database migration; no application code changes.",
+      "Write tests/affiliate-sale-schema.test.mjs that reads the migration file and asserts the function is security definer with set search_path = '', that execute is revoked from public and granted to anon and authenticated, that it checks the token and network together, and that duplicates use on conflict do nothing.",
+      "Create supabase/migrations/20261202000000_affiliate_sale_ipn.sql with exactly the content given in reference_files[\"supabase/migrations/20261202000000_affiliate_sale_ipn.sql\"], byte for byte (the acceptance test checks its SHA-256).",
+      "Write regression tests in tests/affiliate-sale-schema.test.mjs; the Factory-owned tests in tests/factory-acceptance/affiliate-sale-schema.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {},
+    "source_manifest_digest": "sha256:d2bb0e750a7c939fc3831fc1dcd56fed00b06b1c5a9f8c7fd270b20169f40367",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "7540ba9c25ca47a7a29224e741e18c5b121293c5",
+    "task_id": "bonus-library-affiliate-sale-schema"
+  }
+}
