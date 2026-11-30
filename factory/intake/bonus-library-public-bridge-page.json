@@ -1,0 +1,149 @@
+{
+  "approved_by": "tim_brydges",
+  "contract_digest": "sha256:5700b3f9bdb80b0433abf49b04943c587dafe10a0925319695ed10bc42044c81",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "src/lib/supabase/proxy.ts",
+        "text": "pathname.startsWith(\"/b/\")",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/b/[slug]/page.tsx",
+        "text": "rpc(\"published_bridge_page\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/b/[slug]/page.tsx",
+        "text": "notFound()",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/b/[slug]/page.tsx",
+        "text": "createSignedUrls(",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/b/[slug]/page.tsx",
+        "text": "nofollow sponsored noopener",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/b/[slug]/page.tsx",
+        "text": "Your bonuses",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/b/[slug]/page.tsx",
+        "text": "delivery_token",
+        "type": "source_excludes"
+      },
+      {
+        "path": "src/app/b/[slug]/page.tsx",
+        "text": "webhook_token",
+        "type": "source_excludes"
+      },
+      {
+        "path": "src/app/b/[slug]/page.tsx",
+        "text": "\"use client\"",
+        "type": "source_excludes"
+      }
+    ],
+    "allowed_paths": [
+      "src/app/b/[slug]/page.tsx",
+      "src/lib/supabase/proxy.ts",
+      "tests/public-bridge-page.test.mjs"
+    ],
+    "builder_test": "tests/public-bridge-page.test.mjs",
+    "depends_on": [
+      "public-bridge-schema"
+    ],
+    "idea_id": "public-bridge-page",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Show each published bridge page to visitors at /b/<slug>: the product, the owner's affiliate link and the chosen bonuses with covers and descriptions.",
+    "reference_paths": [
+      "src/lib/supabase/server.ts"
+    ],
+    "reference_sha256": {
+      "src/lib/supabase/server.ts": "8216169fd7b10c6203ddb94ad32aced7b88089562c77207280593affe128527c"
+    },
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "In src/lib/supabase/proxy.ts let signed-out visitors open bridge pages: treat a path as public when request.nextUrl.pathname.startsWith(\"/b/\"), and do not redirect public paths to /login. Change nothing else; use anchored edits.",
+      "Create src/app/b/[slug]/page.tsx, a server component: export default async function BridgePage({ params }: { params: Promise<{ slug: string }> }). Use createClient from \"@/lib/supabase/server\" and call supabase.rpc(\"published_bridge_page\", { p_slug: slug }). When the result is null or an error, call notFound() from next/navigation. The client is untyped: type the result locally as { product_name: string; affiliate_url: string; headline: string; body: string; network: string; bonuses: { title: string | null; description: string | null; cover_object_path: string | null }[] }.",
+      "Sign the cover paths with supabase.storage.from(\"bonus-generated\").createSignedUrls(paths, 3600); show a bonus without an image when its cover is missing or could not be signed.",
+      "Render: h1 with the headline (or the product name when the headline is empty), the body as paragraphs split on blank lines, a link with the text \"Get ${product_name} now\" to affiliate_url with rel=\"nofollow sponsored noopener\" and target=\"_blank\", then an h2 \"Your bonuses\" and one article per bonus with the cover img (alt = title), the title in h3 and the description. Use plain JSX with inline styles; no new dependencies. Never render or request delivery_token, webhook_token, owner_id or item ids.",
+      "Export async function generateMetadata with title \"${product_name} bonuses\" and robots { index: false } for missing pages."
+    ],
+    "source_file_bytes": {
+      "src/lib/supabase/proxy.ts": 1493,
+      "src/lib/supabase/server.ts": 693
+    },
+    "source_manifest_digest": "sha256:da4364b5768aec1130b43d43919b602c41ad71821efcc778550af50aaf9ee4c9",
+    "target_commit": "e0be6bf1077a3d42bc616fa4bfb8df8cfcfcc74f"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "APPROVED",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-public-bridge-page, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/lib/supabase/proxy.ts contains \\\"pathname.startsWith(\\\\\\\"/b/\\\\\\\")\\\"\", async () => {\n  assert.ok(source(\"src/lib/supabase/proxy.ts\").includes(\"pathname.startsWith(\\\"/b/\\\")\"));\n});\n\ntest(\"2. src/app/b/[slug]/page.tsx contains \\\"rpc(\\\\\\\"published_bridge_page\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/b/[slug]/page.tsx\").includes(\"rpc(\\\"published_bridge_page\\\"\"));\n});\n\ntest(\"3. src/app/b/[slug]/page.tsx contains \\\"notFound()\\\"\", async () => {\n  assert.ok(source(\"src/app/b/[slug]/page.tsx\").includes(\"notFound()\"));\n});\n\ntest(\"4. src/app/b/[slug]/page.tsx contains \\\"createSignedUrls(\\\"\", async () => {\n  assert.ok(source(\"src/app/b/[slug]/page.tsx\").includes(\"createSignedUrls(\"));\n});\n\ntest(\"5. src/app/b/[slug]/page.tsx contains \\\"nofollow sponsored noopener\\\"\", async () => {\n  assert.ok(source(\"src/app/b/[slug]/page.tsx\").includes(\"nofollow sponsored noopener\"));\n});\n\ntest(\"6. src/app/b/[slug]/page.tsx contains \\\"Your bonuses\\\"\", async () => {\n  assert.ok(source(\"src/app/b/[slug]/page.tsx\").includes(\"Your bonuses\"));\n});\n\ntest(\"7. src/app/b/[slug]/page.tsx does not contain \\\"delivery_token\\\"\", async () => {\n  assert.equal(source(\"src/app/b/[slug]/page.tsx\").includes(\"delivery_token\"), false);\n});\n\ntest(\"8. src/app/b/[slug]/page.tsx does not contain \\\"webhook_token\\\"\", async () => {\n  assert.equal(source(\"src/app/b/[slug]/page.tsx\").includes(\"webhook_token\"), false);\n});\n\ntest(\"9. src/app/b/[slug]/page.tsx does not contain \\\"\\\\\\\"use client\\\\\\\"\\\"\", async () => {\n  assert.equal(source(\"src/app/b/[slug]/page.tsx\").includes(\"\\\"use client\\\"\"), false);\n});\n\ntest(\"10. src/lib/supabase/server.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/lib/supabase/server.ts\", import.meta.url))).digest('hex'), \"8216169fd7b10c6203ddb94ad32aced7b88089562c77207280593affe128527c\");\n});\n",
+        "path": "tests/factory-acceptance/public-bridge-page.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "src/app/b/[slug]/page.tsx",
+      "src/lib/supabase/proxy.ts",
+      "tests/public-bridge-page.test.mjs",
+      "src/lib/supabase/server.ts"
+    ],
+    "builder_test_path": "tests/public-bridge-page.test.mjs",
+    "constraints": [
+      "No schema migrations",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "depends_on": [
+      "public-bridge-schema"
+    ],
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "public-bridge-page",
+    "model": "gpt-6.1-terra",
+    "objective": "Show each published bridge page to visitors at /b/<slug>: the product, the owner's affiliate link and the chosen bonuses with covers and descriptions.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_paths": [
+      "src/lib/supabase/server.ts"
+    ],
+    "regression_acceptance_tests": [],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "In src/lib/supabase/proxy.ts let signed-out visitors open bridge pages: treat a path as public when request.nextUrl.pathname.startsWith(\"/b/\"), and do not redirect public paths to /login. Change nothing else; use anchored edits.",
+      "Create src/app/b/[slug]/page.tsx, a server component: export default async function BridgePage({ params }: { params: Promise<{ slug: string }> }). Use createClient from \"@/lib/supabase/server\" and call supabase.rpc(\"published_bridge_page\", { p_slug: slug }). When the result is null or an error, call notFound() from next/navigation. The client is untyped: type the result locally as { product_name: string; affiliate_url: string; headline: string; body: string; network: string; bonuses: { title: string | null; description: string | null; cover_object_path: string | null }[] }.",
+      "Sign the cover paths with supabase.storage.from(\"bonus-generated\").createSignedUrls(paths, 3600); show a bonus without an image when its cover is missing or could not be signed.",
+      "Render: h1 with the headline (or the product name when the headline is empty), the body as paragraphs split on blank lines, a link with the text \"Get ${product_name} now\" to affiliate_url with rel=\"nofollow sponsored noopener\" and target=\"_blank\", then an h2 \"Your bonuses\" and one article per bonus with the cover img (alt = title), the title in h3 and the description. Use plain JSX with inline styles; no new dependencies. Never render or request delivery_token, webhook_token, owner_id or item ids.",
+      "Export async function generateMetadata with title \"${product_name} bonuses\" and robots { index: false } for missing pages.",
+      "Reference only, shown so the code can match them; do not change: src/lib/supabase/server.ts.",
+      "Write regression tests in tests/public-bridge-page.test.mjs; the Factory-owned tests in tests/factory-acceptance/public-bridge-page.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {
+      "src/lib/supabase/proxy.ts": 1493,
+      "src/lib/supabase/server.ts": 693
+    },
+    "source_manifest_digest": "sha256:da4364b5768aec1130b43d43919b602c41ad71821efcc778550af50aaf9ee4c9",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "e0be6bf1077a3d42bc616fa4bfb8df8cfcfcc74f",
+    "task_id": "bonus-library-public-bridge-page"
+  }
+}
