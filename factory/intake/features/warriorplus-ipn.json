@@ -1,0 +1,104 @@
+{
+  "feature_id": "warriorplus-ipn",
+  "repository": "timbrydges/bonus-library",
+  "ideas": [
+    {
+      "idea_id": "affiliate-sale-schema",
+      "objective": "Add the narrow write path for affiliate sale notifications: a function that records a sale or refund for the page owning a secret webhook token, once per sale and event.",
+      "requirements": [
+        "This task adds only the database migration; no application code changes.",
+        "Write tests/affiliate-sale-schema.test.mjs that reads the migration file and asserts the function is security definer with set search_path = '', that execute is revoked from public and granted to anon and authenticated, that it checks the token and network together, and that duplicates use on conflict do nothing."
+      ],
+      "allowed_paths": [
+        "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+        "tests/affiliate-sale-schema.test.mjs"
+      ],
+      "builder_test": "tests/affiliate-sale-schema.test.mjs",
+      "model": "gpt-6.1-terra",
+      "schema_migration": true,
+      "reference_files": {
+        "supabase/migrations/20261202000000_affiliate_sale_ipn.sql": "-- Affiliate sale notifications: the network posts to the page's secret webhook URL;\n-- this narrow security-definer function is the only write path for visitors (anon).\n-- It accepts only a known webhook token on the matching network, never returns\n-- page data, and records each (page, sale, event) once.\ncreate or replace function public.record_affiliate_sale(\n  p_webhook_token text,\n  p_network text,\n  p_sale_id text,\n  p_event text,\n  p_buyer_email text,\n  p_payload jsonb\n)\nreturns boolean\nlanguage plpgsql\nvolatile\nsecurity definer\nset search_path = ''\nas $$\ndeclare\n  v_page record;\nbegin\n  if p_webhook_token is null or char_length(p_webhook_token) <> 64\n     or p_sale_id is null or char_length(p_sale_id) not between 1 and 200\n     or p_event not in ('sale', 'refund', 'other') then\n    return false;\n  end if;\n  select id, owner_id into v_page\n  from public.bridge_pages\n  where webhook_token = p_webhook_token and network = p_network;\n  if not found then\n    return false;\n  end if;\n  insert into public.affiliate_sales (page_id, owner_id, network, sale_id, event, buyer_email, payload)\n  values (v_page.id, v_page.owner_id, p_network, p_sale_id, p_event,\n          nullif(lower(btrim(left(coalesce(p_buyer_email, ''), 320))), ''),\n          coalesce(p_payload, '{}'::jsonb))\n  on conflict (page_id, sale_id, event) do nothing;\n  return true;\nend;\n$$;\n\nrevoke all on function public.record_affiliate_sale(text, text, text, text, text, jsonb) from public;\ngrant execute on function public.record_affiliate_sale(text, text, text, text, text, jsonb) to anon, authenticated;\n"
+      },
+      "acceptance": [
+        {
+          "type": "source_contains",
+          "path": "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+          "text": "where webhook_token = p_webhook_token and network = p_network;"
+        },
+        {
+          "type": "source_contains",
+          "path": "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+          "text": "on conflict (page_id, sale_id, event) do nothing;"
+        },
+        {
+          "type": "source_contains",
+          "path": "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+          "text": "revoke all on function public.record_affiliate_sale(text, text, text, text, text, jsonb) from public;"
+        },
+        {
+          "type": "source_excludes",
+          "path": "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+          "text": "delivery_token"
+        }
+      ]
+    },
+    {
+      "idea_id": "warriorplus-ipn",
+      "depends_on": [
+        "affiliate-sale-schema"
+      ],
+      "objective": "Receive WarriorPlus sale notifications at each bridge page's secret webhook URL and record sales and refunds, so buyers can later claim their bonuses.",
+      "requirements": [
+        "Create src/lib/warriorplus-ipn.ts with export function parseWarriorPlusIpn(fields: Record<string, string>): { saleId: string; event: \"sale\" | \"refund\" | \"other\"; buyerEmail: string | null; payload: Record<string, string> } | null. saleId is WP_SALEID trimmed (return null when it is empty or longer than 200 characters). event: WP_ACTION lowercased and trimmed; \"sale\" gives \"sale\"; \"refund\", \"dispute\" and \"chargeback\" give \"refund\"; anything else gives \"other\". buyerEmail: WP_BUYER_EMAIL trimmed, or null when empty. payload: at most 40 fields whose names start with \"WP_\", values cut to 500 characters, and never WP_SECURITYKEY.",
+        "Create src/app/api/ipn/[network]/[token]/route.ts: export async function POST(request: Request, { params }: { params: Promise<{ network: string; token: string }> }). Return 404 unless network is \"warriorplus\" and token matches /^[0-9a-f]{64}$/. Return 413 when the content-length header is above 16384. Read request.formData() into a Record<string, string> of its string values (400 when it cannot be read), call parseWarriorPlusIpn (400 when it returns null), then createClient from \"@/lib/supabase/server\" and supabase.rpc(\"record_affiliate_sale\", { p_webhook_token: token, p_network: network, p_sale_id, p_event, p_buyer_email, p_payload }). Return 500 on an rpc error, 404 when it returns false, otherwise 200 with the text OK. Never log or echo the token, email or payload.",
+        "In src/lib/supabase/proxy.ts also treat paths starting with \"/api/ipn/\" as public (no redirect to /login), alongside the existing /b/ exemption. Change nothing else; use anchored edits.",
+        "Write tests/warriorplus-ipn.test.mjs for parseWarriorPlusIpn: action mapping, empty and long sale ids, the security key never in the payload, and the 40-field and 500-character limits."
+      ],
+      "allowed_paths": [
+        "src/lib/warriorplus-ipn.ts",
+        "src/app/api/ipn/[network]/[token]/route.ts",
+        "src/lib/supabase/proxy.ts",
+        "tests/warriorplus-ipn.test.mjs"
+      ],
+      "builder_test": "tests/warriorplus-ipn.test.mjs",
+      "model": "gpt-6.1-terra",
+      "reference_paths": [
+        "src/lib/supabase/server.ts"
+      ],
+      "acceptance": [
+        {
+          "type": "exports",
+          "module": "src/lib/warriorplus-ipn.ts",
+          "names": [
+            "parseWarriorPlusIpn"
+          ]
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/api/ipn/[network]/[token]/route.ts",
+          "text": "rpc(\"record_affiliate_sale\""
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/api/ipn/[network]/[token]/route.ts",
+          "text": "/^[0-9a-f]{64}$/"
+        },
+        {
+          "type": "source_contains",
+          "path": "src/lib/supabase/proxy.ts",
+          "text": "startsWith(\"/api/ipn/\")"
+        },
+        {
+          "type": "source_contains",
+          "path": "src/lib/warriorplus-ipn.ts",
+          "text": "WP_SECURITYKEY"
+        },
+        {
+          "type": "source_excludes",
+          "path": "src/app/api/ipn/[network]/[token]/route.ts",
+          "text": "console.log"
+        }
+      ]
+    }
+  ]
+}
