@@ -1,0 +1,106 @@
+{
+  "approved_by": "tim_brydges",
+  "contract_digest": "sha256:aec0e7432e214aa57c54d31754d4f25e21a4ed1fec12a3798395de9030ace198",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "supabase/migrations/20261201000000_public_bridge_pages.sql",
+        "text": "where p.slug = p_slug and p.published",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261201000000_public_bridge_pages.sql",
+        "text": "revoke all on function public.published_bridge_page(text) from public;",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261201000000_public_bridge_pages.sql",
+        "text": "using (bucket_id = 'bonus-generated' and public.is_published_bridge_cover(name));",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261201000000_public_bridge_pages.sql",
+        "text": "delivery_token",
+        "type": "source_excludes"
+      },
+      {
+        "path": "supabase/migrations/20261201000000_public_bridge_pages.sql",
+        "text": "webhook_token",
+        "type": "source_excludes"
+      }
+    ],
+    "allowed_paths": [
+      "supabase/migrations/20261201000000_public_bridge_pages.sql",
+      "tests/public-bridge-schema.test.mjs"
+    ],
+    "builder_test": "tests/public-bridge-schema.test.mjs",
+    "idea_id": "public-bridge-schema",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Add the narrow public read path for published bridge pages: a page read function and a storage rule for the covers of their bonuses, with no tokens or drafts exposed.",
+    "reference_files": {
+      "supabase/migrations/20261201000000_public_bridge_pages.sql": "-- Public bridge pages: visitors (anon) may read a published page and its bonus\n-- titles, descriptions and covers, and nothing else. Owner-only tables stay closed;\n-- these narrow security-definer functions are the only public read path. Tokens,\n-- owner ids, item ids and unpublished pages are never returned.\ncreate or replace function public.published_bridge_page(p_slug text)\nreturns jsonb\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select jsonb_build_object(\n    'slug', p.slug,\n    'network', p.network,\n    'product_name', p.product_name,\n    'affiliate_url', p.affiliate_url,\n    'headline', p.headline,\n    'body', p.body,\n    'bonuses', coalesce((\n      select jsonb_agg(jsonb_build_object(\n          'title', i.title,\n          'description', i.description,\n          'cover_object_path', i.cover_object_path)\n        order by b.position, i.title)\n      from public.bridge_page_bonuses b\n      join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n      where b.page_id = p.id and i.status = 'approved' and i.archived_at is null\n    ), '[]'::jsonb))\n  from public.bridge_pages p\n  where p.slug = p_slug and p.published\n$$;\n\n-- True only for the cover of an approved, unarchived bonus on a published page.\ncreate or replace function public.is_published_bridge_cover(p_object_path text)\nreturns boolean\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select exists (\n    select 1\n    from public.bridge_page_bonuses b\n    join public.bridge_pages p on p.id = b.page_id and p.published\n    join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n    where i.cover_object_path = p_object_path\n      and i.status = 'approved' and i.archived_at is null)\n$$;\n\nrevoke all on function public.published_bridge_page(text) from public;\nrevoke all on function public.is_published_bridge_cover(text) from public;\ngrant execute on function public.published_bridge_page(text) to anon, authenticated;\ngrant execute on function public.is_published_bridge_cover(text) to anon, authenticated;\n\n-- Visitors may sign a URL for exactly those covers; every other object stays private.\ncreate policy \"public_read_published_bridge_covers\" on storage.objects\n  for select to anon, authenticated\n  using (bucket_id = 'bonus-generated' and public.is_published_bridge_cover(name));\n"
+    },
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "This task adds only the database migration; no application code changes.",
+      "Write tests/public-bridge-schema.test.mjs that reads the migration file and asserts both functions are security definer with set search_path = '', that execute is revoked from public and granted to anon and authenticated, that the storage policy is limited to the bonus-generated bucket, and that the file never mentions delivery_token or webhook_token."
+    ],
+    "schema_migration": true,
+    "source_file_bytes": {},
+    "source_manifest_digest": "sha256:3504b323713c0d95866dc7e9800f5c2797b62fe2facff1df39429e1f95f84dc3",
+    "target_commit": "d4be62a25e833c700e1796119521b5d21b8d737c"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "APPROVED",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-public-bridge-schema, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. supabase/migrations/20261201000000_public_bridge_pages.sql contains \\\"where p.slug = p_slug and p.published\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261201000000_public_bridge_pages.sql\").includes(\"where p.slug = p_slug and p.published\"));\n});\n\ntest(\"2. supabase/migrations/20261201000000_public_bridge_pages.sql contains \\\"revoke all on function public.published_bridge_page(text) from public;\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261201000000_public_bridge_pages.sql\").includes(\"revoke all on function public.published_bridge_page(text) from public;\"));\n});\n\ntest(\"3. supabase/migrations/20261201000000_public_bridge_pages.sql contains \\\"using (bucket_id = 'bonus-generated' and public.is_published_bridge_cover(name));\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261201000000_public_bridge_pages.sql\").includes(\"using (bucket_id = 'bonus-generated' and public.is_published_bridge_cover(name));\"));\n});\n\ntest(\"4. supabase/migrations/20261201000000_public_bridge_pages.sql does not contain \\\"delivery_token\\\"\", async () => {\n  assert.equal(source(\"supabase/migrations/20261201000000_public_bridge_pages.sql\").includes(\"delivery_token\"), false);\n});\n\ntest(\"5. supabase/migrations/20261201000000_public_bridge_pages.sql does not contain \\\"webhook_token\\\"\", async () => {\n  assert.equal(source(\"supabase/migrations/20261201000000_public_bridge_pages.sql\").includes(\"webhook_token\"), false);\n});\n\ntest(\"6. supabase/migrations/20261201000000_public_bridge_pages.sql matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"supabase/migrations/20261201000000_public_bridge_pages.sql\", import.meta.url))).digest('hex'), \"92fb453564924d3711b8ce54ef44389e0891021faa2abc4aec9ef86e2790d654\");\n});\n",
+        "path": "tests/factory-acceptance/public-bridge-schema.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "supabase/migrations/20261201000000_public_bridge_pages.sql",
+      "tests/public-bridge-schema.test.mjs"
+    ],
+    "builder_test_path": "tests/public-bridge-schema.test.mjs",
+    "constraints": [
+      "Schema changes only through the migration file named here; the owner applies it in Supabase before release",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "public-bridge-schema",
+    "model": "gpt-6.1-terra",
+    "objective": "Add the narrow public read path for published bridge pages: a page read function and a storage rule for the covers of their bonuses, with no tokens or drafts exposed.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_files": {
+      "supabase/migrations/20261201000000_public_bridge_pages.sql": "-- Public bridge pages: visitors (anon) may read a published page and its bonus\n-- titles, descriptions and covers, and nothing else. Owner-only tables stay closed;\n-- these narrow security-definer functions are the only public read path. Tokens,\n-- owner ids, item ids and unpublished pages are never returned.\ncreate or replace function public.published_bridge_page(p_slug text)\nreturns jsonb\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select jsonb_build_object(\n    'slug', p.slug,\n    'network', p.network,\n    'product_name', p.product_name,\n    'affiliate_url', p.affiliate_url,\n    'headline', p.headline,\n    'body', p.body,\n    'bonuses', coalesce((\n      select jsonb_agg(jsonb_build_object(\n          'title', i.title,\n          'description', i.description,\n          'cover_object_path', i.cover_object_path)\n        order by b.position, i.title)\n      from public.bridge_page_bonuses b\n      join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n      where b.page_id = p.id and i.status = 'approved' and i.archived_at is null\n    ), '[]'::jsonb))\n  from public.bridge_pages p\n  where p.slug = p_slug and p.published\n$$;\n\n-- True only for the cover of an approved, unarchived bonus on a published page.\ncreate or replace function public.is_published_bridge_cover(p_object_path text)\nreturns boolean\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select exists (\n    select 1\n    from public.bridge_page_bonuses b\n    join public.bridge_pages p on p.id = b.page_id and p.published\n    join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n    where i.cover_object_path = p_object_path\n      and i.status = 'approved' and i.archived_at is null)\n$$;\n\nrevoke all on function public.published_bridge_page(text) from public;\nrevoke all on function public.is_published_bridge_cover(text) from public;\ngrant execute on function public.published_bridge_page(text) to anon, authenticated;\ngrant execute on function public.is_published_bridge_cover(text) to anon, authenticated;\n\n-- Visitors may sign a URL for exactly those covers; every other object stays private.\ncreate policy \"public_read_published_bridge_covers\" on storage.objects\n  for select to anon, authenticated\n  using (bucket_id = 'bonus-generated' and public.is_published_bridge_cover(name));\n"
+    },
+    "regression_acceptance_tests": [],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "This task adds only the database migration; no application code changes.",
+      "Write tests/public-bridge-schema.test.mjs that reads the migration file and asserts both functions are security definer with set search_path = '', that execute is revoked from public and granted to anon and authenticated, that the storage policy is limited to the bonus-generated bucket, and that the file never mentions delivery_token or webhook_token.",
+      "Create supabase/migrations/20261201000000_public_bridge_pages.sql with exactly the content given in reference_files[\"supabase/migrations/20261201000000_public_bridge_pages.sql\"], byte for byte (the acceptance test checks its SHA-256).",
+      "Write regression tests in tests/public-bridge-schema.test.mjs; the Factory-owned tests in tests/factory-acceptance/public-bridge-schema.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {},
+    "source_manifest_digest": "sha256:3504b323713c0d95866dc7e9800f5c2797b62fe2facff1df39429e1f95f84dc3",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "d4be62a25e833c700e1796119521b5d21b8d737c",
+    "task_id": "bonus-library-public-bridge-schema"
+  }
+}

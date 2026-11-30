@@ -1,0 +1,122 @@
+{
+  "feature_id": "bridge-public",
+  "repository": "timbrydges/bonus-library",
+  "ideas": [
+    {
+      "idea_id": "public-bridge-schema",
+      "objective": "Add the narrow public read path for published bridge pages: a page read function and a storage rule for the covers of their bonuses, with no tokens or drafts exposed.",
+      "requirements": [
+        "This task adds only the database migration; no application code changes.",
+        "Write tests/public-bridge-schema.test.mjs that reads the migration file and asserts both functions are security definer with set search_path = '', that execute is revoked from public and granted to anon and authenticated, that the storage policy is limited to the bonus-generated bucket, and that the file never mentions delivery_token or webhook_token."
+      ],
+      "allowed_paths": [
+        "supabase/migrations/20261201000000_public_bridge_pages.sql",
+        "tests/public-bridge-schema.test.mjs"
+      ],
+      "builder_test": "tests/public-bridge-schema.test.mjs",
+      "model": "gpt-6.1-terra",
+      "schema_migration": true,
+      "reference_files": {
+        "supabase/migrations/20261201000000_public_bridge_pages.sql": "-- Public bridge pages: visitors (anon) may read a published page and its bonus\n-- titles, descriptions and covers, and nothing else. Owner-only tables stay closed;\n-- these narrow security-definer functions are the only public read path. Tokens,\n-- owner ids, item ids and unpublished pages are never returned.\ncreate or replace function public.published_bridge_page(p_slug text)\nreturns jsonb\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select jsonb_build_object(\n    'slug', p.slug,\n    'network', p.network,\n    'product_name', p.product_name,\n    'affiliate_url', p.affiliate_url,\n    'headline', p.headline,\n    'body', p.body,\n    'bonuses', coalesce((\n      select jsonb_agg(jsonb_build_object(\n          'title', i.title,\n          'description', i.description,\n          'cover_object_path', i.cover_object_path)\n        order by b.position, i.title)\n      from public.bridge_page_bonuses b\n      join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n      where b.page_id = p.id and i.status = 'approved' and i.archived_at is null\n    ), '[]'::jsonb))\n  from public.bridge_pages p\n  where p.slug = p_slug and p.published\n$$;\n\n-- True only for the cover of an approved, unarchived bonus on a published page.\ncreate or replace function public.is_published_bridge_cover(p_object_path text)\nreturns boolean\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select exists (\n    select 1\n    from public.bridge_page_bonuses b\n    join public.bridge_pages p on p.id = b.page_id and p.published\n    join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n    where i.cover_object_path = p_object_path\n      and i.status = 'approved' and i.archived_at is null)\n$$;\n\nrevoke all on function public.published_bridge_page(text) from public;\nrevoke all on function public.is_published_bridge_cover(text) from public;\ngrant execute on function public.published_bridge_page(text) to anon, authenticated;\ngrant execute on function public.is_published_bridge_cover(text) to anon, authenticated;\n\n-- Visitors may sign a URL for exactly those covers; every other object stays private.\ncreate policy \"public_read_published_bridge_covers\" on storage.objects\n  for select to anon, authenticated\n  using (bucket_id = 'bonus-generated' and public.is_published_bridge_cover(name));\n"
+      },
+      "acceptance": [
+        {
+          "type": "source_contains",
+          "path": "supabase/migrations/20261201000000_public_bridge_pages.sql",
+          "text": "where p.slug = p_slug and p.published"
+        },
+        {
+          "type": "source_contains",
+          "path": "supabase/migrations/20261201000000_public_bridge_pages.sql",
+          "text": "revoke all on function public.published_bridge_page(text) from public;"
+        },
+        {
+          "type": "source_contains",
+          "path": "supabase/migrations/20261201000000_public_bridge_pages.sql",
+          "text": "using (bucket_id = 'bonus-generated' and public.is_published_bridge_cover(name));"
+        },
+        {
+          "type": "source_excludes",
+          "path": "supabase/migrations/20261201000000_public_bridge_pages.sql",
+          "text": "delivery_token"
+        },
+        {
+          "type": "source_excludes",
+          "path": "supabase/migrations/20261201000000_public_bridge_pages.sql",
+          "text": "webhook_token"
+        }
+      ]
+    },
+    {
+      "idea_id": "public-bridge-page",
+      "depends_on": [
+        "public-bridge-schema"
+      ],
+      "objective": "Show each published bridge page to visitors at /b/<slug>: the product, the owner's affiliate link and the chosen bonuses with covers and descriptions.",
+      "requirements": [
+        "In src/lib/supabase/proxy.ts let signed-out visitors open bridge pages: treat a path as public when request.nextUrl.pathname.startsWith(\"/b/\"), and do not redirect public paths to /login. Change nothing else; use anchored edits.",
+        "Create src/app/b/[slug]/page.tsx, a server component: export default async function BridgePage({ params }: { params: Promise<{ slug: string }> }). Use createClient from \"@/lib/supabase/server\" and call supabase.rpc(\"published_bridge_page\", { p_slug: slug }). When the result is null or an error, call notFound() from next/navigation. The client is untyped: type the result locally as { product_name: string; affiliate_url: string; headline: string; body: string; network: string; bonuses: { title: string | null; description: string | null; cover_object_path: string | null }[] }.",
+        "Sign the cover paths with supabase.storage.from(\"bonus-generated\").createSignedUrls(paths, 3600); show a bonus without an image when its cover is missing or could not be signed.",
+        "Render: h1 with the headline (or the product name when the headline is empty), the body as paragraphs split on blank lines, a link with the text \"Get ${product_name} now\" to affiliate_url with rel=\"nofollow sponsored noopener\" and target=\"_blank\", then an h2 \"Your bonuses\" and one article per bonus with the cover img (alt = title), the title in h3 and the description. Use plain JSX with inline styles; no new dependencies. Never render or request delivery_token, webhook_token, owner_id or item ids.",
+        "Export async function generateMetadata with title \"${product_name} bonuses\" and robots { index: false } for missing pages."
+      ],
+      "allowed_paths": [
+        "src/app/b/[slug]/page.tsx",
+        "src/lib/supabase/proxy.ts",
+        "tests/public-bridge-page.test.mjs"
+      ],
+      "builder_test": "tests/public-bridge-page.test.mjs",
+      "model": "gpt-6.1-terra",
+      "reference_paths": [
+        "src/lib/supabase/server.ts"
+      ],
+      "acceptance": [
+        {
+          "type": "source_contains",
+          "path": "src/lib/supabase/proxy.ts",
+          "text": "pathname.startsWith(\"/b/\")"
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "rpc(\"published_bridge_page\""
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "notFound()"
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "createSignedUrls("
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "nofollow sponsored noopener"
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "Your bonuses"
+        },
+        {
+          "type": "source_excludes",
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "delivery_token"
+        },
+        {
+          "type": "source_excludes",
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "webhook_token"
+        },
+        {
+          "type": "source_excludes",
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "\"use client\""
+        }
+      ]
+    }
+  ]
+}
