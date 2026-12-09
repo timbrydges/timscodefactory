@@ -12,6 +12,10 @@
   - A run that crashes is counted at its full limit.
 - **Never merges, releases or deploys.** Approved work arrives as a bonus-library pull request for the owner to merge.
 - **Failure alerts.** A stopped or failed task fails the job, and GitHub emails the owner.
+- **Uncertain outcomes are never retried automatically.**
+  - Attempt summaries are kept under `results/` on the `factory-runner-state` branch. They contain no secrets.
+  - When an attempt ends uncertain (for example `NEEDS_RECONCILIATION`), its task is skipped and the job keeps failing.
+  - This lasts until the owner reviews it and its attempt id is added to `reconciled` in the activation record.
 - **One run at a time.** Runs never overlap (`concurrency`). Do not run the PC runner at the same time.
 
 ## One-time owner setup (phone browser)

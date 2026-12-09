@@ -42,7 +42,8 @@ class FakeOps:
         directory.mkdir()
         for name, data in self.journal.items():
             (directory/name).write_text(json.dumps(data))
-        return json.dumps({'entry_id': directory.name, 'status': self.status}) + '\n'
+        return json.dumps({'entry_id': directory.name, 'status': self.status,
+                           **getattr(self, 'extra', {})}) + '\n'
 
 
 class OwnerAttemptTests(unittest.TestCase):
@@ -327,6 +328,14 @@ class EscalationReasonTests(OwnerAttemptTests):
         self.ops.status = 'STOPPED'
         self.run_owner()
         self.assertIn('    reason: Needs a smaller edit', self.lines)
+
+    def test_stop_phase_is_printed_as_fixed_labels_only(self):
+        self.ops.status = 'NEEDS_RECONCILIATION'
+        self.ops.extra = {'result': {'status': 'NEEDS_RECONCILIATION', 'phase': 'TESTS',
+                                     'error_type': 'SandboxExecutionError', 'message': 'secret text'}}
+        self.run_owner()
+        self.assertIn('  stopped at: phase TESTS, error_type SandboxExecutionError', self.lines)
+        self.assertFalse(any('secret text' in line for line in self.lines))
 
     for _name in [n for n in dir(OwnerAttemptTests) if n.startswith('test_')]:
         locals()[_name] = None

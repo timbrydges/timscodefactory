@@ -46,6 +46,9 @@ ACTIVATION = ROOT / 'factory' / 'runner' / 'cloud-activation.json'
 STATE_BRANCH = 'factory-runner-state'
 FIELDS = {'kind', 'approved_by', 'expires_at', 'approved_since', 'max_usd_per_day', 'max_usd_per_month',
           'max_attempts_per_run', 'publish_approved', 'input_price', 'output_price'}
+OPTIONAL = {'reconciled'}  # Attempt ids the owner has reconciled; their tasks may run again.
+DEFINITE = {'TICK_COMPLETED', 'REJECTED', 'STOPPED'}
+RESULT = re.compile(r'[a-z0-9-]{1,80}-[0-9]{3}\.json')
 MAX_MONTH = Decimal(100)
 SOURCE_REPOSITORY, SOURCE_REPOSITORY_ID = 'timbrydges/bonus-library', 1375052827
 DEFAULT_INSTALLATION_ID = 173585570
@@ -63,11 +66,14 @@ def read_cloud_activation(path, now):
     if not path.is_file():
         return None
     record = json.loads(path.read_bytes())
-    if type(record) is not dict or not FIELDS <= set(record) <= FIELDS | unattended.OPTIONAL:
+    if type(record) is not dict or not FIELDS <= set(record) <= FIELDS | OPTIONAL | unattended.OPTIONAL:
         raise ValueError('cloud activation record has unexpected fields')
     if record['kind'] != 'factory_cloud_activation_v1' or record['approved_by'] != unattended.OWNER:
         raise ValueError("cloud activation must be the owner's record")
     _time(record['approved_since'])
+    reconciled = record.get('reconciled', [])
+    if type(reconciled) is not list or any(type(a) is not str or not RESULT.fullmatch(a + '.json') for a in reconciled):
+        raise ValueError('reconciled must list attempt ids')
     month = unattended._money(record['max_usd_per_month'], Decimal(0), MAX_MONTH)
     if unattended._money(record['max_usd_per_day'], Decimal(0), Decimal(20)) > month:
         raise ValueError('daily cap cannot exceed the monthly cap')
@@ -77,7 +83,7 @@ def read_cloud_activation(path, now):
 
 
 def _check_shared(record, now):
-    shared = {k: v for k, v in record.items() if k not in ('approved_since', 'max_usd_per_month')}
+    shared = {k: v for k, v in record.items() if k not in ('approved_since', 'max_usd_per_month', 'reconciled')}
     shared.update(kind='factory_unattended_activation_v1', tasks=['bonus-library-check'],
                   key_source='environment')
     return unattended_record_valid(shared, now)
@@ -117,19 +123,32 @@ def remote_heads(bonus_main, run=subprocess.run):
     return [line.split('\t', 1)[1] for line in out.splitlines() if '\t' in line]
 
 
-def eligible_tasks(activation, *, approved, approved_at, is_delivered):
+def unresolved(task, results, reconciled=()):
+    """Attempt ids for this task whose outcome is not definite and not yet reconciled.
+
+    An uncertain outcome is never retried automatically: the owner reviews it and
+    lists the attempt under ``reconciled`` in the activation record.
+    """
+    prefix = re.escape(task.removeprefix('bonus-library-'))
+    return [attempt for attempt, status in results.items()
+            if re.fullmatch(rf'{prefix}-[0-9]{{3}}', attempt) and status not in DEFINITE
+            and attempt not in reconciled]
+
+
+def eligible_tasks(activation, *, approved, approved_at, is_delivered, results=None):
     since = _time(activation['approved_since'])
+    results, reconciled = results or {}, activation.get('reconciled', [])
     picked = []
     for task in approved:
         when = approved_at(task)
-        if when is None or when < since or is_delivered(task):
+        if when is None or when < since or is_delivered(task) or unresolved(task, results, reconciled):
             continue
         picked.append(task)
     return picked[:20]
 
 
 def unattended_record(activation, tasks, today_cap):
-    record = {k: v for k, v in activation.items() if k not in ('approved_since', 'max_usd_per_month')}
+    record = {k: v for k, v in activation.items() if k not in ('approved_since', 'max_usd_per_month', 'reconciled')}
     record.update(kind='factory_unattended_activation_v1', tasks=tasks, key_source='environment',
                   max_usd_per_day=str(today_cap))
     return record
@@ -148,16 +167,42 @@ class StateBranch:
         path = self.root / unattended.LEDGER
         return json.loads(path.read_text()) if path.is_file() else {}
 
+    def results(self):
+        """Earlier attempt summaries (no secrets): restored so ids are never reused."""
+        found, kept = {}, self.state / 'results'
+        (self.root / 'dev-results').mkdir(parents=True, exist_ok=True)
+        for path in sorted(kept.glob('*.json')) if kept.is_dir() else ():
+            if not RESULT.fullmatch(path.name):
+                continue
+            shutil.copyfile(path, self.root / 'dev-results' / path.name)
+            reserve(self.root, path.stem)
+            try:
+                found[path.stem] = json.loads(path.read_text()).get('outcome', {}).get('status')
+            except (ValueError, AttributeError):
+                found[path.stem] = None  # Unreadable counts as uncertain.
+        return found
+
     def persist(self, message='Record cloud runner spend'):
         shutil.copyfile(self.root / unattended.LEDGER, self.state / unattended.LEDGER)
+        results = self.root / 'dev-results'
+        for path in sorted(results.glob('*.json')) if results.is_dir() else ():
+            if RESULT.fullmatch(path.name):  # Attempt summaries only; they hold no secrets.
+                (self.state / 'results').mkdir(exist_ok=True)
+                shutil.copyfile(path, self.state / 'results' / path.name)
         git = ['git', '-C', str(self.state)]
-        self.run([*git, 'add', '--', unattended.LEDGER], check=True)
+        self.run([*git, 'add', '--', unattended.LEDGER, *(['results'] if (self.state / 'results').is_dir() else [])],
+                 check=True)
         if self.run([*git, 'diff', '--cached', '--quiet'], check=False).returncode == 0:
             return
         self.run([*git, '-c', 'user.name=Factory cloud runner',
                   '-c', 'user.email=factory-cloud-runner@users.noreply.github.com',
                   'commit', '--quiet', '--no-verify', '-m', message], check=True)
         self.run([*git, 'push', '--quiet', 'origin', f'HEAD:refs/heads/{STATE_BRANCH}'], check=True, timeout=120)
+
+
+def reserve(root, attempt):
+    """Mark an attempt id as used so run_owner_attempt allocates the next one."""
+    (Path(root) / 'dev-inputs' / attempt).mkdir(parents=True, exist_ok=True)
 
 
 def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subprocess.run,
@@ -176,11 +221,17 @@ def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subproces
     if today_cap <= 0:
         return {'status': 'MONTH_BUDGET_REACHED', 'model_calls': 0}
     heads = remote_heads(bonus_main, git)
+    for head in heads:
+        reserve(root, head.removeprefix('refs/heads/factory/'))
+    results = state.results()
+    approved = unattended.approved_tasks() if approved is None else approved
     tasks = eligible_tasks(
-        activation, approved=unattended.approved_tasks() if approved is None else approved,
+        activation, approved=approved, results=results,
         approved_at=lambda t: approval_time(t, git), is_delivered=lambda t: delivered(t, heads, bonus_main))
     if not tasks:
-        return {'status': 'NOTHING_TO_RUN', 'model_calls': 0}
+        waiting = sorted(a for t in approved for a in unresolved(t, results, activation.get('reconciled', [])))
+        return {'status': 'NOTHING_TO_RUN', 'model_calls': 0,
+                **({'needs_owner_review': waiting} if waiting else {})}
     (root / unattended.ACTIVATION).write_text(json.dumps(unattended_record(activation, tasks, today_cap)))
     return (run_once or unattended.run_once)(root, env=env, now=now, persist=state.persist)
 
@@ -228,7 +279,9 @@ def succeeded(result):
     if result['status'] == 'RAN':
         return all(str(r.get('status', '')).startswith(('APPROVED', 'ALREADY_DELIVERED', 'BUDGET_REACHED'))
                    for r in result['results'])
-    return result['status'] in ('DISABLED', 'NOTHING_TO_RUN', 'MONTH_BUDGET_REACHED')
+    if result['status'] == 'NOTHING_TO_RUN':
+        return not result.get('needs_owner_review')  # Keep failing until the owner reviews.
+    return result['status'] in ('DISABLED', 'MONTH_BUDGET_REACHED')
 
 
 if __name__ == '__main__':
