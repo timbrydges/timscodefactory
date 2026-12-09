@@ -191,6 +191,33 @@ class DockerSandboxTests(unittest.TestCase):
             with self.assertRaises(SandboxContractError):
                 validate_sandbox_receipt(req, receipt, now=receipt.finished_at + timedelta(seconds=1))
 
+    @unittest.skipIf(os.name == "nt", "POSIX ownership only")
+    def test_posix_opens_sandbox_owned_files_before_removing_the_copy(self):
+        from unittest import mock
+        import factory_runtime.docker_sandbox as module
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = self._workspace(temp)
+            policy = DockerSandboxPolicy(image_ref=IMAGE)
+            req = self._request(workspace, policy)
+            responses = (ProcessResult(0, b"image\n", b""), ProcessResult(0, (CONTAINER_ID + "\n").encode(), b""),
+                         ProcessResult(0, b"ok\n", b""), ProcessResult(0, b"0\n", b""), ProcessResult(0, b"", b""))
+            # Files owned by the host user: no extra container.
+            runner = FakeRunner(*responses)
+            asyncio.run(DockerSandboxAdapter(workspace, policy, process_runner=runner).execute(req))
+            self.assertEqual(len(runner.calls), 5)
+            # Files owned by another uid (the sandbox user on Linux): one restricted chmod run.
+            runner = FakeRunner(*responses, ProcessResult(0, b"", b""))
+            with mock.patch.object(module.os, "getuid", return_value=os.getuid() + 1):
+                receipt = asyncio.run(DockerSandboxAdapter(workspace, policy, process_runner=runner).execute(req))
+            self.assertEqual(receipt.exit_code, 0)
+            argv = runner.calls[-1][0]
+            self.assertEqual(argv[:3], ("docker", "run", "--rm"))
+            for flag in ("--network=none", "--read-only", "--cap-drop=ALL", "--pull=never",
+                         "--security-opt=no-new-privileges=true"):
+                self.assertIn(flag, argv)
+            self.assertEqual(argv[argv.index("--user") + 1], policy.user)
+            self.assertEqual(argv[argv.index("--entrypoint") + 1:], ("chmod", IMAGE, "-R", "a+rwX", "/workspace"))
+
     def test_timeout_returns_failed_receipt_and_forces_cleanup(self):
         with tempfile.TemporaryDirectory() as temp:
             workspace = self._workspace(temp)

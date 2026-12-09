@@ -12,5 +12,8 @@
   "reviewer_input_price": "4.00",
   "reviewer_output_price": "20.00",
   "qa_input_price": "1.50",
-  "qa_output_price": "7.50"
+  "qa_output_price": "7.50",
+  "reconciled": [
+    "warriorplus-ipn-001"
+  ]
 }
