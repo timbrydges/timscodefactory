@@ -1,0 +1,41 @@
+{
+  "attempt_id": "warriorplus-ipn-002",
+  "factory_commit": "06451c827e3cc531b6b002d46004d8c6b298a6b5",
+  "outcome": {
+    "entry_id": "warriorplus-ipn-002",
+    "result": {
+      "artifact_digest": "sha256:927f5a7f5fc20763fab3a9ce1708b77ee5ff06bb7b0ff9b7d859d9bae0aedb67",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:22c21278a397d9b3f3eb066c4a6d2077e12fd8e8aa63d7227b2fa830de6c5c76",
+      "review_input_digest": "sha256:96ed7888c6e4d08501911a0ed7a0e6f593dc628bc40e7a2e54df5e7f380288e9",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:e21b8e827b65fddea7c9b8a9ac6324efeb92550a6b9d9dc3dbe2b5143adc2357"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01117900",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add WarriorPlus IPN parsing and recording endpoint, exempt IPN paths from login redirects, and add parser regression tests."
+    },
+    "qa": {
+      "cost_usd": "0.00878100",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.03248800",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.05244800",
+  "uncertain_max_usd": "0"
+}
