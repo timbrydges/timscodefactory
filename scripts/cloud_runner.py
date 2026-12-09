@@ -1,0 +1,235 @@
+"""Cloud runner: run owner-approved Factory tasks on GitHub Actions, no PC needed.
+
+  python scripts/cloud_runner.py source-config --runner-root DIR --key-path PEM --attempt-parent DIR
+      Writes bonus-source-fetch.json from the workflow's repository variables.
+
+  python scripts/cloud_runner.py run --runner-root DIR --state-dir DIR --bonus-main DIR
+      Does nothing unless factory/runner/cloud-activation.json (merged to main by
+      the owner) exists and is unexpired. Otherwise picks owner-approved tasks
+      whose approval landed on or after the record's ``approved_since`` and that
+      are not already delivered (a ``factory/<task>-NNN`` branch exists or the
+      task's acceptance test is on bonus-library main), then runs them through
+      unattended_runner.run_once within the daily and monthly caps. Each batch's
+      limit is reserved in the ledger and pushed to the ``factory-runner-state``
+      branch before any paid call; if that push fails, nothing is spent.
+
+The activation record is the owner's switch. Example:
+
+  {"kind": "factory_cloud_activation_v1", "approved_by": "tim_brydges",
+   "expires_at": "2027-01-08T00:00:00+00:00", "approved_since": "2026-12-09T00:00:00+00:00",
+   "max_usd_per_day": "6.00", "max_usd_per_month": "30.00", "max_attempts_per_run": 3,
+   "publish_approved": true, "input_price": "1.00", "output_price": "5.00",
+   "reviewer_input_price": "4.00", "reviewer_output_price": "20.00",
+   "qa_input_price": "1.50", "qa_output_price": "7.50"}
+
+It never merges, releases, or deploys.
+"""
+import argparse
+from datetime import datetime, timezone
+from decimal import Decimal
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'src'))
+sys.path.insert(0, str(ROOT / 'scripts'))
+
+import unattended_runner as unattended  # noqa: E402
+
+ACTIVATION = ROOT / 'factory' / 'runner' / 'cloud-activation.json'
+STATE_BRANCH = 'factory-runner-state'
+FIELDS = {'kind', 'approved_by', 'expires_at', 'approved_since', 'max_usd_per_day', 'max_usd_per_month',
+          'max_attempts_per_run', 'publish_approved', 'input_price', 'output_price'}
+MAX_MONTH = Decimal(100)
+SOURCE_REPOSITORY, SOURCE_REPOSITORY_ID = 'timbrydges/bonus-library', 1375052827
+DEFAULT_INSTALLATION_ID = 173585570
+
+
+def _time(value):
+    moment = datetime.fromisoformat(value)
+    if moment.tzinfo is None:
+        raise ValueError('timestamps need a time zone')
+    return moment
+
+
+def read_cloud_activation(path, now):
+    path = Path(path)
+    if not path.is_file():
+        return None
+    record = json.loads(path.read_bytes())
+    if type(record) is not dict or not FIELDS <= set(record) <= FIELDS | unattended.OPTIONAL:
+        raise ValueError('cloud activation record has unexpected fields')
+    if record['kind'] != 'factory_cloud_activation_v1' or record['approved_by'] != unattended.OWNER:
+        raise ValueError("cloud activation must be the owner's record")
+    _time(record['approved_since'])
+    month = unattended._money(record['max_usd_per_month'], Decimal(0), MAX_MONTH)
+    if unattended._money(record['max_usd_per_day'], Decimal(0), Decimal(20)) > month:
+        raise ValueError('daily cap cannot exceed the monthly cap')
+    # The shared rules (expiry within 31 days, attempts, prices, publish flag) apply unchanged.
+    _check_shared(record, now)
+    return record
+
+
+def _check_shared(record, now):
+    shared = {k: v for k, v in record.items() if k not in ('approved_since', 'max_usd_per_month')}
+    shared.update(kind='factory_unattended_activation_v1', tasks=['bonus-library-check'],
+                  key_source='environment')
+    return unattended_record_valid(shared, now)
+
+
+def unattended_record_valid(record, now):
+    """Validate with unattended_runner's own reader, so both modes share one rule set."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        (Path(folder) / unattended.ACTIVATION).write_text(json.dumps(record))
+        return unattended.read_activation(folder, now)
+
+
+def month_spent(ledger, now):
+    prefix = now.strftime('%Y-%m-')
+    return sum((Decimal(v) for k, v in ledger.items() if k.startswith(prefix)), Decimal(0))
+
+
+def approval_time(task, run=subprocess.run):
+    """Commit time of the latest change to the task's intake record on this checkout."""
+    out = run(['git', '-C', str(ROOT), 'log', '-1', '--format=%cI', '--',
+               f'factory/projects/{task}/intake.json'], capture_output=True, text=True, check=True).stdout.strip()
+    return _time(out) if out else None
+
+
+def delivered(task, heads, bonus_main):
+    """A published approved attempt branch exists, or the acceptance test is on main."""
+    from factory_runtime.task_intake import acceptance_path
+    prefix = re.escape(task.removeprefix('bonus-library-'))
+    branch = re.compile(rf'refs/heads/factory/{prefix}-[0-9]{{3}}')
+    return any(branch.fullmatch(h) for h in heads) or (Path(bonus_main) / acceptance_path(task)).is_file()
+
+
+def remote_heads(bonus_main, run=subprocess.run):
+    out = run(['git', '-C', str(bonus_main), 'ls-remote', '--heads', 'origin', 'refs/heads/factory/*'],
+              capture_output=True, text=True, check=True).stdout
+    return [line.split('\t', 1)[1] for line in out.splitlines() if '\t' in line]
+
+
+def eligible_tasks(activation, *, approved, approved_at, is_delivered):
+    since = _time(activation['approved_since'])
+    picked = []
+    for task in approved:
+        when = approved_at(task)
+        if when is None or when < since or is_delivered(task):
+            continue
+        picked.append(task)
+    return picked[:20]
+
+
+def unattended_record(activation, tasks, today_cap):
+    record = {k: v for k, v in activation.items() if k not in ('approved_since', 'max_usd_per_month')}
+    record.update(kind='factory_unattended_activation_v1', tasks=tasks, key_source='environment',
+                  max_usd_per_day=str(today_cap))
+    return record
+
+
+class StateBranch:
+    """The ledger lives on its own branch so spend survives ephemeral runners."""
+
+    def __init__(self, state_dir, runner_root, run=subprocess.run):
+        self.state, self.root, self.run = Path(state_dir), Path(runner_root), run
+
+    def load(self):
+        source = self.state / unattended.LEDGER
+        if source.is_file():
+            shutil.copyfile(source, self.root / unattended.LEDGER)
+        path = self.root / unattended.LEDGER
+        return json.loads(path.read_text()) if path.is_file() else {}
+
+    def persist(self, message='Record cloud runner spend'):
+        shutil.copyfile(self.root / unattended.LEDGER, self.state / unattended.LEDGER)
+        git = ['git', '-C', str(self.state)]
+        self.run([*git, 'add', '--', unattended.LEDGER], check=True)
+        if self.run([*git, 'diff', '--cached', '--quiet'], check=False).returncode == 0:
+            return
+        self.run([*git, '-c', 'user.name=Factory cloud runner',
+                  '-c', 'user.email=factory-cloud-runner@users.noreply.github.com',
+                  'commit', '--quiet', '--no-verify', '-m', message], check=True)
+        self.run([*git, 'push', '--quiet', 'origin', f'HEAD:refs/heads/{STATE_BRANCH}'], check=True, timeout=120)
+
+
+def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subprocess.run,
+        approved=None, run_once=None):
+    now = now or datetime.now(timezone.utc)
+    root = Path(runner_root)
+    root.mkdir(parents=True, exist_ok=True)
+    activation = read_cloud_activation(ACTIVATION, now)
+    if activation is None:
+        return {'status': 'DISABLED', 'reason': 'no factory/runner/cloud-activation.json; nothing was run',
+                'model_calls': 0}
+    state = StateBranch(state_dir, root, git)
+    ledger = state.load()
+    month_left = Decimal(activation['max_usd_per_month']) - month_spent(ledger, now)
+    today_cap = min(Decimal(activation['max_usd_per_day']), month_left)
+    if today_cap <= 0:
+        return {'status': 'MONTH_BUDGET_REACHED', 'model_calls': 0}
+    heads = remote_heads(bonus_main, git)
+    tasks = eligible_tasks(
+        activation, approved=unattended.approved_tasks() if approved is None else approved,
+        approved_at=lambda t: approval_time(t, git), is_delivered=lambda t: delivered(t, heads, bonus_main))
+    if not tasks:
+        return {'status': 'NOTHING_TO_RUN', 'model_calls': 0}
+    (root / unattended.ACTIVATION).write_text(json.dumps(unattended_record(activation, tasks, today_cap)))
+    return (run_once or unattended.run_once)(root, env=env, now=now, persist=state.persist)
+
+
+def write_source_config(runner_root, key_path, attempt_parent, env=None):
+    from factory_runtime.private_source_composition import read_private_source_configuration
+    env = os.environ if env is None else env
+    fingerprint = subprocess.run(['openssl', 'rsa', '-in', str(key_path), '-pubout', '-outform', 'DER'],
+                                 capture_output=True, check=True, timeout=10).stdout
+    import base64
+    config = {
+        'schema': 1, 'app_client_id': env['FACTORY_SOURCE_APP_CLIENT_ID'].strip(),
+        'installation_id': int(env.get('FACTORY_SOURCE_INSTALLATION_ID') or DEFAULT_INSTALLATION_ID),
+        'repository': SOURCE_REPOSITORY, 'repository_id': SOURCE_REPOSITORY_ID,
+        'git_executable': shutil.which('git'), 'signer_executable': shutil.which('openssl'),
+        'key_path': str(Path(key_path).resolve()),
+        'public_fingerprint': 'SHA256:' + base64.b64encode(hashlib.sha256(fingerprint).digest()).decode(),
+        'attempt_parent': str(Path(attempt_parent).resolve())}
+    path = Path(runner_root) / 'bonus-source-fetch.json'
+    path.write_text(json.dumps(config, indent=2))
+    read_private_source_configuration(path, 'sha256:' + hashlib.sha256(path.read_bytes()).hexdigest(),
+                                      owner_authorized=True)
+    return path
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('command', choices=('source-config', 'run'))
+    parser.add_argument('--runner-root', required=True)
+    parser.add_argument('--key-path')
+    parser.add_argument('--attempt-parent')
+    parser.add_argument('--state-dir')
+    parser.add_argument('--bonus-main')
+    args = parser.parse_args(argv)
+    if args.command == 'source-config':
+        write_source_config(args.runner_root, args.key_path, args.attempt_parent)
+        print('bonus-source-fetch.json written')
+        return 0
+    result = run(args.runner_root, args.state_dir, args.bonus_main)
+    print(json.dumps(result, indent=2))
+    return 0 if succeeded(result) else 1  # A failed job makes GitHub notify the owner.
+
+
+def succeeded(result):
+    if result['status'] == 'RAN':
+        return all(str(r.get('status', '')).startswith(('APPROVED', 'ALREADY_DELIVERED', 'BUDGET_REACHED'))
+                   for r in result['results'])
+    return result['status'] in ('DISABLED', 'NOTHING_TO_RUN', 'MONTH_BUDGET_REACHED')
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

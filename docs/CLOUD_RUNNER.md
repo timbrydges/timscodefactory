@@ -1,0 +1,34 @@
+# Cloud runner (no PC needed)
+
+`.github/workflows/factory-cloud-runner.yml` runs owner-approved tasks on GitHub Actions with the same loop as the PC (`run_owner_attempt.py`: Builder, Docker checks, Inspector, QA, repair, publish, PR). The PC mode is unchanged and remains a backup.
+
+## Safety boundaries
+
+- **Off by default.** Nothing runs until the owner merges `factory/runner/cloud-activation.json` (`kind: factory_cloud_activation_v1`, `approved_by: tim_brydges`, at most 31 days).
+- **Which tasks run.** Only tasks whose owner approval landed on main on or after `approved_since`. Tasks already delivered are skipped: either a `factory/<task>-NNN` branch exists on bonus-library, or the task's acceptance test is already on bonus-library main.
+- **Spending caps.** There is a daily cap (at most US$20), a monthly cap (at most US$100) and a per-task attempt cap.
+  - Each batch's full limit is written to the `factory-runner-state` ledger and pushed before any paid call.
+  - If that push fails, nothing is spent.
+  - A run that crashes is counted at its full limit.
+- **Never merges, releases or deploys.** Approved work arrives as a bonus-library pull request for the owner to merge.
+- **Failure alerts.** A stopped or failed task fails the job, and GitHub emails the owner.
+- **One run at a time.** Runs never overlap (`concurrency`). Do not run the PC runner at the same time.
+
+## One-time owner setup (phone browser)
+
+1. In timscodefactory, go to **Settings → Environments → New environment** and name it `factory-cloud`.
+2. In that environment, add these secrets:
+
+   | Secret | What to put in it |
+   | --- | --- |
+   | `FACTORY_OPENAI_API_KEY` | Your OpenAI key |
+   | `FACTORY_ANTHROPIC_API_KEY` | Your Anthropic key |
+   | `FACTORY_GOOGLE_API_KEY` | Your Google key |
+   | `FACTORY_SOURCE_APP_KEY` | The full `.pem` text of a private key for the `timbrydges-factory-bonus-source` app (generate a new key on the app's settings page) |
+   | `FACTORY_BONUS_LIBRARY_TOKEN` | A fine-grained token for `timbrydges/bonus-library` only, with Contents and Pull requests set to read/write |
+
+3. Add the variable `FACTORY_SOURCE_APP_CLIENT_ID`: the app's Client ID, shown on the same settings page.
+   - `FACTORY_SOURCE_INSTALLATION_ID` is optional and defaults to 173585570.
+4. Give the sign-off. The agent then writes the activation record in a pull request, and the owner merges it.
+
+After setup, each newly approved task runs automatically when its approval is merged. The runner also checks once a day, and can be started by hand from **Actions → factory-cloud-runner → Run workflow**.

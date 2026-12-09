@@ -213,8 +213,13 @@ def check(root, *, env=None, now=None, which=shutil.which, run=subprocess.run):
     return {'status': 'READY' if ready else 'BLOCKED', 'items': items, 'model_calls': 0, 'secrets_read': 0}
 
 
-def run_once(root, *, env=None, now=None, invoke=None, client=None, out=print):
-    """One scheduled run under the owner's activation record; safe to repeat."""
+def run_once(root, *, env=None, now=None, invoke=None, client=None, out=print, persist=None):
+    """One scheduled run under the owner's activation record; safe to repeat.
+
+    Each batch's full budget is recorded (and, when ``persist`` is given, made
+    durable) before any paid call, then corrected to the reported cost. A failed
+    persist stops the run before spending; a crash leaves the limit counted.
+    """
     env = dict(os.environ if env is None else env)
     now = now or datetime.now(timezone.utc)
     root = Path(root)
@@ -269,9 +274,15 @@ def run_once(root, *, env=None, now=None, invoke=None, client=None, out=print):
                          '--qa-output-price', activation['qa_output_price']]
             if activation['publish_approved']:
                 args.append('--publish-approved')
+            record_spend(root, now, budget)  # Reserve the whole limit before any paid call.
+            if persist:
+                persist()
             batch = (invoke or _invoke)(args, env)
             cost = Decimal(batch.get('spent_usd', str(budget)))  # Unknown outcome counts at its limit.
-            record_spend(root, now, cost)
+            cost = max(cost, Decimal(0)) if cost.is_finite() else budget
+            record_spend(root, now, cost - budget)
+            if persist:
+                persist()
             remaining -= cost
             results.append({'task': task, 'status': batch.get('status', 'UNKNOWN'), 'spent_usd': str(cost)})
             if not str(batch.get('status', '')).startswith('APPROVED'):

@@ -85,6 +85,27 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result['spent_today_usd'], '3.75')
         self.assertEqual(len(self.calls), 1)
 
+    def test_limit_is_reserved_durably_before_any_paid_call(self):
+        self.write(activation())
+        seen = []
+        def persist():
+            seen.append(runner.spent_today(self.root, NOW)[0])
+        def invoke(args, env):
+            self.assertEqual(seen, [runner.Decimal('3.75')])  # Reserved and persisted first.
+            return {'status': 'APPROVED_AND_PUBLISHED', 'spent_usd': '0.05'}
+        result = runner.run_once(self.root, env=ENV, now=NOW, invoke=invoke, persist=persist)
+        self.assertEqual(result['spent_today_usd'], '0.05')
+        self.assertEqual(seen, [runner.Decimal('3.75'), runner.Decimal('0.05')])
+
+    def test_a_failed_persist_stops_before_spending(self):
+        self.write(activation())
+        def persist():
+            raise OSError('push rejected')
+        with self.assertRaises(OSError):
+            runner.run_once(self.root, env=ENV, now=NOW, invoke=self.invoke(), persist=persist)
+        self.assertEqual(self.calls, [])
+        self.assertFalse((self.root / runner.LOCK).exists())
+
     def test_overlapping_runs_and_missing_keys_never_spend(self):
         self.write(activation())
         (self.root / runner.LOCK).write_text('busy')
