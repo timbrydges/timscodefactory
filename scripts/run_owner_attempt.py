@@ -317,6 +317,10 @@ def run(*, runner_root, attempt_id, repair_rounds, input_price, output_price, pr
     extra = (f" (plus up to US${summary['uncertain_max_usd']} for failed calls; check OpenAI usage)"
              if Decimal(summary['uncertain_max_usd']) else '')
     out(f"Result: {outcome.get('status')}  total cost US${summary['total_cost_usd']}{extra}")
+    detail = outcome.get('result') if isinstance(outcome.get('result'), dict) else outcome
+    where = {k: detail[k] for k in ('phase', 'error_type', 'failure_code') if isinstance(detail.get(k), str)}
+    if where:  # Fixed labels only; never exception text.
+        out('  stopped at: ' + ', '.join(f'{k} {v[:60]}' for k, v in where.items()))
     reason = (outcome.get('result') or {}).get('reason') or outcome.get('reason')
     if reason:
         out(f"  reason: {str(reason)[:160]}")

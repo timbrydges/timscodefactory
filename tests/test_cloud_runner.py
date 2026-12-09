@@ -150,6 +150,46 @@ class CloudRunnerTests(unittest.TestCase):
         with self.assertRaises(Exception):
             cloud.write_source_config(self.root, key, parent, env={'FACTORY_SOURCE_APP_CLIENT_ID': 'bad id!'})
 
+    def test_uncertain_outcomes_block_the_task_until_the_owner_reconciles(self):
+        times = {'bonus-library-new-task': '2026-12-09T09:00:00+00:00'}
+        (self.state / 'results').mkdir()
+        (self.state / 'results' / 'new-task-001.json').write_text(
+            json.dumps({'outcome': {'status': 'NEEDS_RECONCILIATION'}}))
+        self.write(activation())
+        result = self.go(Git(times=times))
+        self.assertEqual(result, {'status': 'NOTHING_TO_RUN', 'model_calls': 0,
+                                  'needs_owner_review': ['new-task-001']})
+        self.assertFalse(cloud.succeeded(result))
+        self.assertEqual(self.ran, [])
+        # Ids already used are reserved, so the next attempt is never 001 again.
+        self.assertTrue((self.root / 'dev-inputs' / 'new-task-001').is_dir())
+        self.write(activation(reconciled=['new-task-001']))
+        self.assertEqual(self.go(Git(times=times))['status'], 'RAN')
+        self.assertNotIn('reconciled', self.ran[-1])
+        for bad in (['../x'], 'new-task-001', [7]):
+            self.write(activation(reconciled=bad))
+            with self.assertRaises(ValueError):
+                self.go(Git(times=times))
+
+    def test_definite_outcomes_do_not_block_and_published_ids_are_reserved(self):
+        (self.state / 'results').mkdir()
+        (self.state / 'results' / 'new-task-001.json').write_text(json.dumps({'outcome': {'status': 'REJECTED'}}))
+        self.write(activation())
+        git = Git(heads=['refs/heads/factory/other-004'], times={'bonus-library-new-task': '2026-12-09T09:00:00+00:00'})
+        self.assertEqual(self.go(git)['status'], 'RAN')
+        self.assertTrue((self.root / 'dev-inputs' / 'other-004').is_dir())
+
+    def test_persist_keeps_attempt_summaries_on_the_state_branch(self):
+        (self.root / 'dev-results').mkdir(parents=True)
+        (self.root / cloud.unattended.LEDGER).write_text('{}')
+        (self.root / 'dev-results' / 'new-task-002.json').write_text('{"outcome": {"status": "STOPPED"}}')
+        (self.root / 'dev-results' / 'factory-report.html').write_text('<html>')
+        git = Git()
+        cloud.StateBranch(self.state, self.root, git).persist()
+        self.assertTrue((self.state / 'results' / 'new-task-002.json').is_file())
+        self.assertFalse((self.state / 'results' / 'factory-report.html').exists())
+        self.assertIn('results', git.calls[0])
+
     def test_exit_status_flags_stopped_runs_for_owner_notification(self):
         self.assertTrue(cloud.succeeded({'status': 'NOTHING_TO_RUN'}))
         self.assertTrue(cloud.succeeded({'status': 'RAN', 'results': [{'status': 'APPROVED_AND_PUBLISHED'}]}))
