@@ -1,0 +1,23 @@
+{
+  "attempt_id": "warriorplus-ipn-001",
+  "factory_commit": "9211ee4544736ddde8ab46244548abc58c3babb5",
+  "outcome": {
+    "entry_id": "warriorplus-ipn-001",
+    "result": {
+      "error_type": "PermissionError",
+      "phase": "TESTS",
+      "status": "NEEDS_RECONCILIATION"
+    },
+    "status": "NEEDS_RECONCILIATION"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01125900",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add WarriorPlus parsing, webhook handling, public proxy exemption, and parser regression tests."
+    }
+  },
+  "total_cost_usd": "0.01125900",
+  "uncertain_max_usd": "0"
+}
