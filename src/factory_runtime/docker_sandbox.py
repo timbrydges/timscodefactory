@@ -334,6 +334,7 @@ class DockerSandboxAdapter:
             finally:
                 finished_at = datetime.now(timezone.utc)
                 await self._cleanup(sandbox_id)
+                await self._release_copy(copied_workspace)
 
         receipt = SandboxReceipt(
             request_id=request.request_id,
@@ -424,6 +425,39 @@ class DockerSandboxAdapter:
             self.policy.image_ref,
             *request.command,
         )
+
+    async def _release_copy(self, copied_workspace: Path) -> None:
+        """Let the host delete files the sandbox user created (POSIX engines only).
+
+        On Linux the container's files keep its uid (not the host user's), so
+        removing the disposable copy would fail. A second, equally restricted
+        container run as the same sandbox user opens their modes first. Docker
+        Desktop on Windows maps ownership, so nothing extra runs there.
+        """
+        if os.name == "nt" or not hasattr(os, "getuid"):
+            return
+        uid = os.getuid()
+        try:
+            foreign = any(path.lstat().st_uid != uid for path in copied_workspace.rglob("*"))
+        except OSError:
+            foreign = True
+        if not foreign:
+            return
+        try:
+            await self.process_runner.run(
+                (
+                    self.policy.docker_executable, "run", "--rm", "--pull=never", "--network=none",
+                    "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges=true",
+                    "--user", self.policy.user,
+                    "--mount", f"type=bind,src={copied_workspace},dst=/workspace",
+                    "--entrypoint", "chmod", self.policy.image_ref, "-R", "a+rwX", "/workspace",
+                ),
+                timeout_seconds=120,
+            )
+        except Exception:
+            # Best effort: if the copy still cannot be removed, the directory
+            # cleanup raises and the attempt stops for reconciliation.
+            pass
 
     async def _cleanup(self, sandbox_id: str) -> None:
         try:
