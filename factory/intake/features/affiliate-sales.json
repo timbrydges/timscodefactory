@@ -1,0 +1,64 @@
+{
+  "feature_id": "affiliate-sales",
+  "repository": "timbrydges/bonus-library",
+  "ideas": [
+    {
+      "idea_id": "affiliate-sales-list",
+      "objective": "Show the owner the sale and refund notifications recorded for their bridge pages, newest first, with refunded sales marked.",
+      "requirements": [
+        "Create src/app/dashboard/affiliate-sales.tsx, a server component without \"use client\": export async function AffiliateSales({ ownerId, pages }: { ownerId: string; pages: { id: string; productName: string }[] }). Use createClient from \"@/lib/supabase/server\" and read supabase.from(\"affiliate_sales\").select(\"page_id,network,sale_id,event,received_at\").eq(\"owner_id\", ownerId).order(\"received_at\", { ascending: false }).limit(100).",
+        "On a read error render <p role=\"alert\">Sales could not be loaded.</p>. With no rows render <p className=\"empty\">No sales recorded yet.</p>.",
+        "Otherwise render a summary paragraph \"${sales} sales, ${refunds} refunds\" (counting event \"sale\" and \"refund\" rows) and a table with the columns When (received_at as new Date(...).toLocaleString(\"en-US\", { timeZone: \"UTC\" }) + \" UTC\"), Page (the matching productName, or \"Deleted page\"), Event (\"Sale\", \"Refund\" or \"Other\") and Sale ID. Mark a sale row \"Sale (refunded)\" when a refund row exists for the same page_id and sale_id.",
+        "Never select or render buyer_email or payload.",
+        "In src/app/dashboard/page.tsx import { AffiliateSales } from \"@/app/dashboard/affiliate-sales\" and, directly after the closing </section> of the \"Bridge pages\" section, add <section><h2>Sales</h2><AffiliateSales ownerId={ownerId} pages={bridgePages.map((page) => ({ id: page.id, productName: page.productName }))} /></section>. Change nothing else; use anchored edits."
+      ],
+      "allowed_paths": [
+        "src/app/dashboard/affiliate-sales.tsx",
+        "src/app/dashboard/page.tsx",
+        "tests/affiliate-sales-list.test.mjs"
+      ],
+      "builder_test": "tests/affiliate-sales-list.test.mjs",
+      "model": "gpt-6.1-terra",
+      "reference_paths": [
+        "src/lib/supabase/server.ts"
+      ],
+      "acceptance": [
+        {
+          "type": "source_contains",
+          "path": "src/app/dashboard/affiliate-sales.tsx",
+          "text": "from(\"affiliate_sales\")"
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/dashboard/affiliate-sales.tsx",
+          "text": ".eq(\"owner_id\", ownerId)"
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/dashboard/affiliate-sales.tsx",
+          "text": "Sale (refunded)"
+        },
+        {
+          "type": "source_excludes",
+          "path": "src/app/dashboard/affiliate-sales.tsx",
+          "text": "buyer_email"
+        },
+        {
+          "type": "source_excludes",
+          "path": "src/app/dashboard/affiliate-sales.tsx",
+          "text": "payload"
+        },
+        {
+          "type": "source_excludes",
+          "path": "src/app/dashboard/affiliate-sales.tsx",
+          "text": "\"use client\""
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/dashboard/page.tsx",
+          "text": "<AffiliateSales ownerId={ownerId}"
+        }
+      ]
+    }
+  ]
+}

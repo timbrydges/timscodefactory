@@ -1,0 +1,86 @@
+{
+  "feature_id": "claim-rotation",
+  "repository": "timbrydges/bonus-library",
+  "ideas": [
+    {
+      "idea_id": "claim-rotation-schema",
+      "objective": "Let the owner replace a bridge page's secret delivery token, so a leaked Buyer Bonus URL stops working at once.",
+      "requirements": [
+        "This task adds only the database migration; no application code changes.",
+        "Write tests/claim-rotation-schema.test.mjs that reads the migration file and asserts the function is security definer with set search_path = '', checks private.is_bonus_library_owner(), updates only the caller's own page (owner_id = (select auth.uid())), raises when no page was updated, revokes execute from public and anon, grants it only to authenticated, and never mentions webhook_token."
+      ],
+      "allowed_paths": [
+        "supabase/migrations/20261204000000_claim_link_rotation.sql",
+        "tests/claim-rotation-schema.test.mjs"
+      ],
+      "builder_test": "tests/claim-rotation-schema.test.mjs",
+      "model": "gpt-6.1-terra",
+      "schema_migration": true,
+      "reference_files": {
+        "supabase/migrations/20261204000000_claim_link_rotation.sql": "-- Claim-link rotation: the owner replaces a page's secret delivery token, so a\n-- leaked Buyer Bonus URL stops working at once. Only the page's owner may rotate\n-- it; the new token is server-generated and returned once to that owner.\ncreate or replace function public.rotate_delivery_token(p_page_id uuid)\nreturns text\nlanguage plpgsql\nsecurity definer\nset search_path = ''\nas $$\ndeclare\n  v_token text;\nbegin\n  if not private.is_bonus_library_owner() then\n    raise exception 'only the library owner may rotate claim links';\n  end if;\n  v_token := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');\n  update public.bridge_pages\n  set delivery_token = v_token, updated_at = now()\n  where id = p_page_id and owner_id = (select auth.uid());\n  if not found then\n    raise exception 'bridge page not found';\n  end if;\n  return v_token;\nend;\n$$;\n\nrevoke all on function public.rotate_delivery_token(uuid) from public, anon;\ngrant execute on function public.rotate_delivery_token(uuid) to authenticated;\n"
+      },
+      "acceptance": [
+        {
+          "type": "source_contains",
+          "path": "supabase/migrations/20261204000000_claim_link_rotation.sql",
+          "text": "if not private.is_bonus_library_owner() then"
+        },
+        {
+          "type": "source_contains",
+          "path": "supabase/migrations/20261204000000_claim_link_rotation.sql",
+          "text": "where id = p_page_id and owner_id = (select auth.uid());"
+        },
+        {
+          "type": "source_contains",
+          "path": "supabase/migrations/20261204000000_claim_link_rotation.sql",
+          "text": "revoke all on function public.rotate_delivery_token(uuid) from public, anon;"
+        },
+        {
+          "type": "source_excludes",
+          "path": "supabase/migrations/20261204000000_claim_link_rotation.sql",
+          "text": "webhook_token"
+        }
+      ]
+    },
+    {
+      "idea_id": "claim-rotation-control",
+      "depends_on": [
+        "claim-rotation-schema"
+      ],
+      "objective": "Add a \"New claim link\" button to each bridge page in the dashboard that replaces its Buyer Bonus URL after the owner confirms.",
+      "requirements": [
+        "In src/app/dashboard/bridge-page-editor.tsx add async function rotateClaimLink(page: BridgePageSummary) next to togglePublished, following the same working/pending/message pattern. It first asks window.confirm(\"Replace the Buyer Bonus URL for ${page.productName}? The current link stops working immediately.\") and does nothing when declined. Then it calls createClient().rpc(\"rotate_delivery_token\", { p_page_id: page.id }); on success it sets the message \"New claim link created. Paste the new Buyer Bonus URL into the network.\" and calls startTransition(() => router.refresh()); on error it shows the error message like togglePublished.",
+        "Directly after the Buyer Bonus URL label in each page article, add <button type=\"button\" disabled={working || pending} onClick={() => rotateClaimLink(page)}>New claim link</button>.",
+        "Change nothing else in the file; use anchored edits. Never log or display the token other than in the existing Buyer Bonus URL field."
+      ],
+      "allowed_paths": [
+        "src/app/dashboard/bridge-page-editor.tsx",
+        "tests/claim-rotation-control.test.mjs"
+      ],
+      "builder_test": "tests/claim-rotation-control.test.mjs",
+      "model": "gpt-6.1-terra",
+      "acceptance": [
+        {
+          "type": "source_contains",
+          "path": "src/app/dashboard/bridge-page-editor.tsx",
+          "text": "rpc(\"rotate_delivery_token\", { p_page_id: page.id })"
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/dashboard/bridge-page-editor.tsx",
+          "text": "window.confirm("
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/dashboard/bridge-page-editor.tsx",
+          "text": ">New claim link</button>"
+        },
+        {
+          "type": "source_excludes",
+          "path": "src/app/dashboard/bridge-page-editor.tsx",
+          "text": "console.log"
+        }
+      ]
+    }
+  ]
+}
