@@ -49,9 +49,15 @@ def advance(feature_id, repo, *, features=FEATURES, intake=INTAKE, fetch=True):
     commit = main_commit(repo, fetch)
     snapshot = read_repository_snapshot(repo, repository=feature['repository'], commit=commit)
     manifest = snapshot_manifest_digest(snapshot)
+    sizes = {f.path: len(f.content) for f in snapshot.files}
+    feature = copy.deepcopy(feature)
+    for raw in feature['ideas']:
+        # Size the plan from the files on main: an existing large file must pick the
+        # large input class (or a split), not the 4 KB new-file guess.
+        raw['source_file_bytes'] = {p: sizes[p] for p in [*raw['allowed_paths'], *raw.get('reference_paths', [])]
+                                    if p in sizes}
     plan = task_plan.plan(feature)
     merged = merged_tasks(snapshot, plan['tasks'])
-    sizes = {f.path: len(f.content) for f in snapshot.files}
     drafted, waiting = [], []
     for idea in task_plan.next_ready(plan, merged=merged, main_commit=commit, manifest_digest=manifest):
         record_path = Path(intake) / f"{task_id(idea['idea_id'])}.json"

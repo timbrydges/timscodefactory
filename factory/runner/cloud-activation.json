@@ -14,6 +14,7 @@
   "qa_input_price": "1.50",
   "qa_output_price": "7.50",
   "reconciled": [
-    "warriorplus-ipn-001"
+    "warriorplus-ipn-001",
+    "affiliate-sales-list-001"
   ]
 }
