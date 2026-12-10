@@ -1,0 +1,58 @@
+{
+  "acceptance_tests": [
+    {
+      "content": "// Factory-owned acceptance tests for bonus-library-affiliate-sales-list, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/app/dashboard/affiliate-sales.tsx contains \\\"from(\\\\\\\"affiliate_sales\\\\\\\")\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"from(\\\"affiliate_sales\\\")\"));\n});\n\ntest(\"2. src/app/dashboard/affiliate-sales.tsx contains \\\".eq(\\\\\\\"owner_id\\\\\\\", ownerId)\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\".eq(\\\"owner_id\\\", ownerId)\"));\n});\n\ntest(\"3. src/app/dashboard/affiliate-sales.tsx contains \\\"Sale (refunded)\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"Sale (refunded)\"));\n});\n\ntest(\"4. src/app/dashboard/affiliate-sales.tsx does not contain \\\"buyer_email\\\"\", async () => {\n  assert.equal(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"buyer_email\"), false);\n});\n\ntest(\"5. src/app/dashboard/affiliate-sales.tsx does not contain \\\"payload\\\"\", async () => {\n  assert.equal(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"payload\"), false);\n});\n\ntest(\"6. src/app/dashboard/affiliate-sales.tsx does not contain \\\"\\\\\\\"use client\\\\\\\"\\\"\", async () => {\n  assert.equal(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"\\\"use client\\\"\"), false);\n});\n\ntest(\"7. src/app/dashboard/page.tsx contains \\\"<AffiliateSales ownerId={ownerId}\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/page.tsx\").includes(\"<AffiliateSales ownerId={ownerId}\"));\n});\n\ntest(\"8. src/lib/supabase/server.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/lib/supabase/server.ts\", import.meta.url))).digest('hex'), \"8216169fd7b10c6203ddb94ad32aced7b88089562c77207280593affe128527c\");\n});\n",
+      "path": "tests/factory-acceptance/affiliate-sales-list.acceptance.test.mjs"
+    }
+  ],
+  "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+  "allowed_paths": [
+    "src/app/dashboard/affiliate-sales.tsx",
+    "src/app/dashboard/page.tsx",
+    "tests/affiliate-sales-list.test.mjs",
+    "src/lib/supabase/server.ts"
+  ],
+  "builder_test_path": "tests/affiliate-sales-list.test.mjs",
+  "constraints": [
+    "No schema migrations",
+    "No new services",
+    "No credential changes",
+    "No production writes",
+    "No network calls"
+  ],
+  "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+  "execution_authorized": false,
+  "input_class": "large",
+  "intake_id": "affiliate-sales-list",
+  "model": "gpt-6.1-terra",
+  "objective": "Show the owner the sale and refund notifications recorded for their bridge pages, newest first, with refunded sales marked.",
+  "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+  "qa_model": "gemini-3.8-flash",
+  "reference_paths": [
+    "src/lib/supabase/server.ts"
+  ],
+  "regression_acceptance_tests": [],
+  "release_authorized": false,
+  "repository": "timbrydges/bonus-library",
+  "requirements": [
+    "Create src/app/dashboard/affiliate-sales.tsx, a server component without \"use client\": export async function AffiliateSales({ ownerId, pages }: { ownerId: string; pages: { id: string; productName: string }[] }). Use createClient from \"@/lib/supabase/server\" and read supabase.from(\"affiliate_sales\").select(\"page_id,network,sale_id,event,received_at\").eq(\"owner_id\", ownerId).order(\"received_at\", { ascending: false }).limit(100).",
+    "On a read error render <p role=\"alert\">Sales could not be loaded.</p>. With no rows render <p className=\"empty\">No sales recorded yet.</p>.",
+    "Otherwise render a summary paragraph \"${sales} sales, ${refunds} refunds\" (counting event \"sale\" and \"refund\" rows) and a table with the columns When (received_at as new Date(...).toLocaleString(\"en-US\", { timeZone: \"UTC\" }) + \" UTC\"), Page (the matching productName, or \"Deleted page\"), Event (\"Sale\", \"Refund\" or \"Other\") and Sale ID. Mark a sale row \"Sale (refunded)\" when a refund row exists for the same page_id and sale_id.",
+    "Never select or render buyer_email or payload.",
+    "In src/app/dashboard/page.tsx import { AffiliateSales } from \"@/app/dashboard/affiliate-sales\" and, directly after the closing </section> of the \"Bridge pages\" section, add <section><h2>Sales</h2><AffiliateSales ownerId={ownerId} pages={bridgePages.map((page) => ({ id: page.id, productName: page.productName }))} /></section>. Change nothing else; use anchored edits.",
+    "Reference only, shown so the code can match them; do not change: src/lib/supabase/server.ts.",
+    "Write regression tests in tests/affiliate-sales-list.test.mjs; the Factory-owned tests in tests/factory-acceptance/affiliate-sales-list.acceptance.test.mjs must pass unchanged."
+  ],
+  "reviewer_model": "claude-opus-5-5",
+  "schema_version": 1,
+  "signing_authorized": false,
+  "source_file_bytes": {
+    "src/app/dashboard/page.tsx": 14259,
+    "src/lib/supabase/server.ts": 693
+  },
+  "source_manifest_digest": "sha256:837abb8a383c3702e47333817b1e9eb8c04780d5c5c9c7176c0cdb21a9a76576",
+  "spending_authorized": false,
+  "status": "OFFLINE_PREPARATION",
+  "target_commit": "b88f229cfa01d3f28c8739cb3b0da7ca29f80383",
+  "task_id": "bonus-library-affiliate-sales-list"
+}
