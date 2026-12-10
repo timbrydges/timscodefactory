@@ -1,0 +1,48 @@
+{
+  "attempt_id": "affiliate-sales-list-002",
+  "factory_commit": "dd77d253e8274c89f3073dee4106dc6a874b1398",
+  "outcome": {
+    "entry_id": "affiliate-sales-list-002",
+    "result": {
+      "artifact_digest": "sha256:abffa3e23997bdc20c6cc3dc5f93db94697c564cb1b8b71965c01e2a9654a266",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:66f62f563397d21a6f9ecc321ce71c54f34deae3d0dac98e7b4c38972594d534",
+      "review_input_digest": "sha256:83e3e70d4b12633a1b523c72943ca8f97649221523b7602b36d0c3378c1f61f8",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:d87bf5716f244603d6da04ca9984757d0395ceb02876259c89f6e177ec6a57f9"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "repair-tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01692500",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add owner-scoped affiliate sales and refund reporting to the dashboard with regression tests."
+    },
+    "repair_builder": {
+      "cost_usd": "0.01980000",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add the owner-scoped sales list and regression tests, normalizing cross-realm query arguments before comparison."
+    },
+    "repair_qa": {
+      "cost_usd": "0.01909800",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "repair_reviewer": {
+      "cost_usd": "0.07553200",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_FAILED",
+  "total_cost_usd": "0.13135500",
+  "uncertain_max_usd": "0"
+}
