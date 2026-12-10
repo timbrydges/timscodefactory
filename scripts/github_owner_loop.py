@@ -70,7 +70,7 @@ def approve_comment(event, *, approve=None):
     if approve is None:
         import task_intake
         approve = task_intake.approve
-    return {'task': task, **approve(task, phrase)}
+    return {**approve(task, phrase), 'task': task}
 
 
 def main(argv=None):
