@@ -68,8 +68,8 @@ jobs:
           # Host-level so publish_approved_attempt.py's `git credential fill` finds it; the
           # Factory checkout keeps its own GITHUB_TOKEN header for the state branch.
           git config --global credential.https://github.com.helper "store --file=$RUNNER_TEMP/keys/git-credentials"
-          git config --global user.name "Tim's Software Factory"
-          git config --global user.email "factory-cloud-runner@users.noreply.github.com"
+          git config --global user.name "timbrydges"  # Owner's no-reply identity (owner-approved) so Vercel previews run.
+          git config --global user.email "214414801+timbrydges@users.noreply.github.com"
           python scripts/cloud_runner.py source-config --runner-root "$R" \
             --key-path "$RUNNER_TEMP/keys/source-app.pem" --attempt-parent "$R/attempts"
           python scripts/build_bonus_check_image.py --owner-authorized
