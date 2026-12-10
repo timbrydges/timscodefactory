@@ -140,8 +140,13 @@ jobs:
               print(f"- `{item['task']}`\n\n  ```\n  {item['approval_phrase']}\n  ```\n")
           print("Each approval is recorded here automatically. Then merge this pull request to run the approved tasks.")
           PY
-          gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Factory: approve newly ready tasks" -f head="$B" -f base=main \
-            -F body=@"$RUNNER_TEMP/drafts-body.md" --jq .html_url
+          if ! url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Factory: approve newly ready tasks" -f head="$B" -f base=main \
+            -F body=@"$RUNNER_TEMP/drafts-body.md" --jq .html_url); then
+            git push --quiet origin --delete "$B" || true
+            echo "::error::Drafts pull request not opened. Owner: Settings > Actions > General > Workflow permissions > tick 'Allow GitHub Actions to create and approve pull requests' > Save, then run this workflow again."
+            exit 1
+          fi
+          echo "$url"
 
       - name: Keep run results
         if: always() && steps.gate.outputs.active == 'true'

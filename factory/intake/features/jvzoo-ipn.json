@@ -1,0 +1,35 @@
+{
+  "feature_id": "jvzoo-ipn",
+  "repository": "timbrydges/bonus-library",
+  "ideas": [
+    {
+      "idea_id": "jvzoo-ipn",
+      "objective": "Receive JVZoo sale notifications at each bridge page's secret webhook URL and record sales and refunds, alongside WarriorPlus, so JVZoo buyers can claim their bonuses.",
+      "requirements": [
+        "Create src/lib/jvzoo-ipn.ts with export function parseJvzooIpn(fields: Record<string, string>): { saleId: string; event: \"sale\" | \"refund\" | \"other\"; buyerEmail: string | null; payload: Record<string, string> } | null. saleId is ctransreceipt trimmed (return null when it is empty or longer than 200 characters). event: ctransaction uppercased and trimmed; \"SALE\" gives \"sale\"; \"RFND\", \"CGBK\" and \"INSF\" give \"refund\"; anything else gives \"other\". buyerEmail: ccustemail trimmed, or null when empty. payload: at most 40 fields whose names start with \"c\", values cut to 500 characters, and never cverify.",
+        "In src/app/api/ipn/[network]/[token]/route.ts accept network \"jvzoo\" as well as \"warriorplus\" (404 for any other network), import parseJvzooIpn from \"@/lib/jvzoo-ipn\", and parse with parseJvzooIpn when network is \"jvzoo\" and parseWarriorPlusIpn otherwise. Change nothing else; keep every existing status code and the record_affiliate_sale call; use anchored edits.",
+        "Write tests/jvzoo-ipn.test.mjs for parseJvzooIpn: transaction mapping, empty and long receipts, cverify never in the payload, and the 40-field and 500-character limits."
+      ],
+      "allowed_paths": [
+        "src/lib/jvzoo-ipn.ts",
+        "src/app/api/ipn/[network]/[token]/route.ts",
+        "tests/jvzoo-ipn.test.mjs"
+      ],
+      "builder_test": "tests/jvzoo-ipn.test.mjs",
+      "model": "gpt-6.1-terra",
+      "reference_paths": [
+        "src/lib/warriorplus-ipn.ts",
+        "tests/warriorplus-ipn.test.mjs"
+      ],
+      "acceptance": [
+        {"type": "exports", "module": "src/lib/jvzoo-ipn.ts", "names": ["parseJvzooIpn"]},
+        {"type": "source_contains", "path": "src/lib/jvzoo-ipn.ts", "text": "cverify"},
+        {"type": "source_contains", "path": "src/app/api/ipn/[network]/[token]/route.ts", "text": "parseJvzooIpn"},
+        {"type": "source_contains", "path": "src/app/api/ipn/[network]/[token]/route.ts", "text": "parseWarriorPlusIpn"},
+        {"type": "source_contains", "path": "src/app/api/ipn/[network]/[token]/route.ts", "text": "rpc(\"record_affiliate_sale\""},
+        {"type": "source_contains", "path": "src/app/api/ipn/[network]/[token]/route.ts", "text": "/^[0-9a-f]{64}$/"},
+        {"type": "source_excludes", "path": "src/app/api/ipn/[network]/[token]/route.ts", "text": "console.log"}
+      ]
+    }
+  ]
+}

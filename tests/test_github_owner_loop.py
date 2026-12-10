@@ -78,6 +78,8 @@ class OwnerLoopTests(unittest.TestCase):
         runner = (ROOT / '.github' / 'workflows' / 'factory-cloud-runner.yml').read_text()
         self.assertIn('A drafts pull request is already open; not drafting.', runner)
         self.assertIn('github_owner_loop.py draft', runner)
+        self.assertIn('git push --quiet origin --delete "$B"', runner)
+        self.assertIn('Allow GitHub Actions to create and approve pull requests', runner)
 
 
 if __name__ == '__main__':
