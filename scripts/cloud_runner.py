@@ -206,7 +206,8 @@ def reserve(root, attempt):
 
 
 def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subprocess.run,
-        approved=None, run_once=None):
+        approved=None, run_once=None, dry=False):
+    """One cloud run; with ``dry`` only reports which tasks would run (no keys, no spend)."""
     now = now or datetime.now(timezone.utc)
     root = Path(runner_root)
     root.mkdir(parents=True, exist_ok=True)
@@ -232,6 +233,8 @@ def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subproces
         waiting = sorted(a for t in approved for a in unresolved(t, results, activation.get('reconciled', [])))
         return {'status': 'NOTHING_TO_RUN', 'model_calls': 0,
                 **({'needs_owner_review': waiting} if waiting else {})}
+    if dry:
+        return {'status': 'READY', 'tasks': tasks, 'model_calls': 0}
     (root / unattended.ACTIVATION).write_text(json.dumps(unattended_record(activation, tasks, today_cap)))
     return (run_once or unattended.run_once)(root, env=env, now=now, persist=state.persist)
 
@@ -259,7 +262,7 @@ def write_source_config(runner_root, key_path, attempt_parent, env=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('command', choices=('source-config', 'run'))
+    parser.add_argument('command', choices=('source-config', 'plan', 'run'))
     parser.add_argument('--runner-root', required=True)
     parser.add_argument('--key-path')
     parser.add_argument('--attempt-parent')
@@ -270,8 +273,13 @@ def main(argv=None):
         write_source_config(args.runner_root, args.key_path, args.attempt_parent)
         print('bonus-source-fetch.json written')
         return 0
-    result = run(args.runner_root, args.state_dir, args.bonus_main)
+    result = run(args.runner_root, args.state_dir, args.bonus_main, dry=args.command == 'plan')
     print(json.dumps(result, indent=2))
+    if args.command == 'plan' and os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as handle:  # Expensive setup only when needed.
+            handle.write(f"eligible={'true' if result['status'] == 'READY' else 'false'}\n")
+    if args.command == 'plan':
+        return 0  # Checking never fails the job; the run that stopped already notified the owner.
     return 0 if succeeded(result) else 1  # A failed job makes GitHub notify the owner.
 
 
@@ -281,7 +289,7 @@ def succeeded(result):
                    for r in result['results'])
     if result['status'] == 'NOTHING_TO_RUN':
         return not result.get('needs_owner_review')  # Keep failing until the owner reviews.
-    return result['status'] in ('DISABLED', 'MONTH_BUDGET_REACHED')
+    return result['status'] in ('DISABLED', 'MONTH_BUDGET_REACHED', 'READY')
 
 
 if __name__ == '__main__':

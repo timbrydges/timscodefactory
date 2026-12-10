@@ -190,6 +190,15 @@ class CloudRunnerTests(unittest.TestCase):
         self.assertFalse((self.state / 'results' / 'factory-report.html').exists())
         self.assertIn('results', git.calls[0])
 
+    def test_plan_reports_eligible_tasks_without_running_or_spending(self):
+        self.write(activation())
+        result = cloud.run(self.root, self.state, self.bonus, now=NOW, env={}, approved=['bonus-library-new-task'],
+                           git=Git(times={'bonus-library-new-task': '2026-12-09T09:00:00+00:00'}),
+                           run_once=self.run_once, dry=True)
+        self.assertEqual(result, {'status': 'READY', 'tasks': ['bonus-library-new-task'], 'model_calls': 0})
+        self.assertEqual(self.ran, [])
+        self.assertFalse((self.root / cloud.unattended.ACTIVATION).exists())
+
     def test_exit_status_flags_stopped_runs_for_owner_notification(self):
         self.assertTrue(cloud.succeeded({'status': 'NOTHING_TO_RUN'}))
         self.assertTrue(cloud.succeeded({'status': 'RAN', 'results': [{'status': 'APPROVED_AND_PUBLISHED'}]}))
@@ -199,6 +208,7 @@ class CloudRunnerTests(unittest.TestCase):
     def test_the_workflow_keeps_its_safety_controls(self):
         text = (ROOT / '.github' / 'workflows' / 'factory-cloud-runner.yml').read_text()
         for fragment in ('group: factory-cloud-runner', 'cancel-in-progress: false', 'environment: factory-cloud',
+                         "if: steps.plan.outputs.eligible == 'true'", 'scripts/cloud_runner.py plan',
                          "github.ref == 'refs/heads/main'", 'size=256m', 'umask 077', 'scripts/cloud_runner.py run'):
             self.assertIn(fragment, text)
         self.assertNotIn('pull_request', text)
