@@ -81,6 +81,16 @@ class FeaturePipelineTests(unittest.TestCase):
         self.assertTrue(second['drafted'][0]['approval_phrase'].startswith('Approve task bonus-library-reading-time-badge '))
         self.assertEqual(second['waiting_on_dependencies'], [])
 
+    def test_input_class_uses_the_size_of_existing_files_on_main(self):
+        # An existing 20 KB file the task changes exceeds the standard review request.
+        (self.seed / 'src/app/dashboard/library-browser.tsx').write_text('x' * 20000)
+        git(self.seed, 'add', '.'); git(self.seed, 'commit', '-qm', 'grow'); git(self.seed, 'push', '-q', 'origin', 'main')
+        self.merge('reading-time-helper')
+        self.advance()
+        badge = json.loads((self.intake / 'bonus-library-reading-time-badge.json').read_text())['task']
+        self.assertEqual(badge['source_file_bytes']['src/app/dashboard/library-browser.tsx'], 20000)
+        self.assertEqual(badge['input_class'], 'large')
+
 
 if __name__ == '__main__':
     unittest.main()
