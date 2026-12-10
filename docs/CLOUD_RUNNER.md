@@ -35,7 +35,7 @@
    - `FACTORY_SOURCE_INSTALLATION_ID` is optional and defaults to 173585570.
 4. Give the sign-off. The agent then writes the activation record in a pull request, and the owner merges it.
 
-After setup, each newly approved task runs automatically when its approval is merged. The runner also checks once a day, and can be started by hand from **Actions → factory-cloud-runner → Run workflow**.
+After setup, each newly approved task runs automatically when its approval is merged. The runner also checks every 3 hours (about a minute, with no keys used, when nothing is eligible), and can be started by hand from **Actions → factory-cloud-runner → Run workflow**.
 
 ## Approving tasks from GitHub (no chat session needed)
 

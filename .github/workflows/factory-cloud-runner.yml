@@ -9,7 +9,7 @@ on:
       - "factory/projects/**"
       - "factory/runner/**"
   schedule:
-    - cron: "17 10 * * *"
+    - cron: "17 */3 * * *"  # Every 3 hours; without eligible tasks it only checks and drafts (~1 min).
   workflow_dispatch:
 
 permissions:
@@ -49,21 +49,15 @@ jobs:
           if [ -f factory/runner/cloud-activation.json ]; then echo "active=true" >> "$GITHUB_OUTPUT"
           else echo "No cloud activation record; nothing to run."; echo "active=false" >> "$GITHUB_OUTPUT"; fi
 
-      - name: Prepare runner root, source access and state branch
+      - name: Prepare bonus-library access and the state branch
         if: steps.gate.outputs.active == 'true'
         shell: bash
         env:
           BONUS_LIBRARY_TOKEN: ${{ secrets.FACTORY_BONUS_LIBRARY_TOKEN }}
-          SOURCE_APP_KEY: ${{ secrets.FACTORY_SOURCE_APP_KEY }}
-          FACTORY_SOURCE_APP_CLIENT_ID: ${{ vars.FACTORY_SOURCE_APP_CLIENT_ID }}
-          FACTORY_SOURCE_INSTALLATION_ID: ${{ vars.FACTORY_SOURCE_INSTALLATION_ID }}
         run: |
           set -euo pipefail
           umask 077
-          R="$RUNNER_TEMP/factory-runner"; mkdir -p "$R" "$RUNNER_TEMP/keys" "$R/attempts"
-          printf '%s\n' "$SOURCE_APP_KEY" > "$RUNNER_TEMP/keys/source-app.pem"
-          # Fixed-size attempt volume, as on the PC (factory-bonus-source-storage-v1).
-          sudo mount -t tmpfs -o size=256m,mode=0700,uid="$(id -u)",gid="$(id -g)" tmpfs "$R/attempts"
+          mkdir -p "$RUNNER_TEMP/factory-runner" "$RUNNER_TEMP/keys"
           # bonus-library access for the check image, publishing and pull requests only.
           printf 'https://x-access-token:%s@github.com\n' "$BONUS_LIBRARY_TOKEN" > "$RUNNER_TEMP/keys/git-credentials"
           # Host-level so publish_approved_attempt.py's `git credential fill` finds it; the
@@ -71,19 +65,43 @@ jobs:
           git config --global credential.https://github.com.helper "store --file=$RUNNER_TEMP/keys/git-credentials"
           git config --global user.name "timbrydges"  # Owner's no-reply identity (owner-approved) so Vercel previews run.
           git config --global user.email "214414801+timbrydges@users.noreply.github.com"
-          python scripts/cloud_runner.py source-config --runner-root "$R" \
-            --key-path "$RUNNER_TEMP/keys/source-app.pem" --attempt-parent "$R/attempts"
-          python scripts/build_bonus_check_image.py --owner-authorized
           git clone --quiet --depth 1 https://github.com/timbrydges/bonus-library.git "$RUNNER_TEMP/bonus-main"
           if git fetch --quiet origin factory-runner-state; then
             git worktree add --quiet -B factory-runner-state "$RUNNER_TEMP/state" FETCH_HEAD
           else
             git worktree add --quiet --orphan -b factory-runner-state "$RUNNER_TEMP/state"
           fi
+
+      - name: Check for eligible tasks (no keys, no spend)
+        id: plan
+        if: steps.gate.outputs.active == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/cloud_runner.py plan --runner-root "$RUNNER_TEMP/factory-runner" \
+            --state-dir "$RUNNER_TEMP/state" --bonus-main "$RUNNER_TEMP/bonus-main"
+
+      - name: Prepare the sandbox and private source access
+        if: steps.plan.outputs.eligible == 'true'
+        shell: bash
+        env:
+          SOURCE_APP_KEY: ${{ secrets.FACTORY_SOURCE_APP_KEY }}
+          FACTORY_SOURCE_APP_CLIENT_ID: ${{ vars.FACTORY_SOURCE_APP_CLIENT_ID }}
+          FACTORY_SOURCE_INSTALLATION_ID: ${{ vars.FACTORY_SOURCE_INSTALLATION_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          R="$RUNNER_TEMP/factory-runner"; mkdir -p "$R/attempts"
+          printf '%s\n' "$SOURCE_APP_KEY" > "$RUNNER_TEMP/keys/source-app.pem"
+          # Fixed-size attempt volume, as on the PC (factory-bonus-source-storage-v1).
+          sudo mount -t tmpfs -o size=256m,mode=0700,uid="$(id -u)",gid="$(id -g)" tmpfs "$R/attempts"
+          python scripts/cloud_runner.py source-config --runner-root "$R" \
+            --key-path "$RUNNER_TEMP/keys/source-app.pem" --attempt-parent "$R/attempts"
+          python scripts/build_bonus_check_image.py --owner-authorized
           git status --porcelain | (! grep .)
 
       - name: Run approved tasks within the owner's caps
-        if: steps.gate.outputs.active == 'true'
+        if: steps.plan.outputs.eligible == 'true'
         shell: bash
         env:
           FACTORY_OPENAI_API_KEY: ${{ secrets.FACTORY_OPENAI_API_KEY }}
