@@ -1,0 +1,41 @@
+{
+  "attempt_id": "bridge-claim-schema-001",
+  "factory_commit": "0decdfd71aa6483596d614ceb14fd42be11c5ecb",
+  "outcome": {
+    "entry_id": "bridge-claim-schema-001",
+    "result": {
+      "artifact_digest": "sha256:d4295d2de2c09006095655a53237097511a0959146145139167852cf603ed5cd",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:714902ac3e77fe858ed241bf88adf335dc4e0862a64f06f572f5b368dc134ae1",
+      "review_input_digest": "sha256:cb29b39134f511e91c3c5a46b1bbbf577be9cc28fef4140dcf1c2354074302fc",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:70fd488eebe4bfab15672e36d5d51fa51088d579c871bb553a4f9334eb6dbdd3"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01002700",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add the reference buyer-claim migration and schema regression tests."
+    },
+    "qa": {
+      "cost_usd": "0.00816000",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.02815600",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.04634300",
+  "uncertain_max_usd": "0"
+}
