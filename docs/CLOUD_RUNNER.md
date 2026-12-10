@@ -36,3 +36,21 @@
 4. Give the sign-off. The agent then writes the activation record in a pull request, and the owner merges it.
 
 After setup, each newly approved task runs automatically when its approval is merged. The runner also checks once a day, and can be started by hand from **Actions → factory-cloud-runner → Run workflow**.
+
+## Approving tasks from GitHub (no chat session needed)
+
+1. **Drafting.** After each run, the runner works out which feature tasks are newly ready (their dependencies have merged on bonus-library) and drafts them.
+   - It opens one pull request named **"Factory: approve newly ready tasks"** that lists each task's approval phrase.
+   - Nothing is approved, run or spent at this stage.
+   - It opens no second drafts pull request while one is still open.
+2. **Approving.** On that pull request, the owner comments one phrase per comment, exactly as written.
+   - `factory-owner-approval.yml` records the approval only if all of these hold:
+     - the comment is new;
+     - it comes from the owner's own account (GitHub id 214414801);
+     - it is on an open `factory-drafts/` pull request in this repository;
+     - it is exactly one current phrase. The phrase binds the task's contract digest.
+   - The drafts branch may change only Factory intake data, so the workflow runs main's code.
+   - Anything else changes nothing and gets a "No approval was recorded" reply.
+3. **Running.** The owner merges the pull request, and the cloud runner then runs the approved tasks within its caps.
+
+**One-time setting:** go to Settings → Actions → General → Workflow permissions and tick **"Allow GitHub Actions to create and approve pull requests"**. GitHub needs this so the runner can open the drafts pull request. The Factory never approves pull requests.

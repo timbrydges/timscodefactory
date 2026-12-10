@@ -26,7 +26,8 @@ jobs:
     timeout-minutes: 300
     environment: factory-cloud
     permissions:
-      contents: write  # Only to push the spend ledger to the factory-runner-state branch.
+      contents: write  # Push the spend ledger (factory-runner-state) and factory-drafts/ branches.
+      pull-requests: write  # Open the drafts pull request the owner approves by comment.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -92,6 +93,37 @@ jobs:
           set -euo pipefail
           python scripts/cloud_runner.py run --runner-root "$RUNNER_TEMP/factory-runner" \
             --state-dir "$RUNNER_TEMP/state" --bonus-main "$RUNNER_TEMP/bonus-main"
+
+      - name: Draft newly ready tasks for the owner's approval
+        if: always() && steps.gate.outputs.active == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("factory-drafts/"))] | length')
+          if [ "$open" != "0" ]; then echo "A drafts pull request is already open; not drafting."; exit 0; fi
+          git checkout --quiet main && git reset --quiet --hard origin/main
+          python scripts/github_owner_loop.py draft --repo "$RUNNER_TEMP/bonus-main" > "$RUNNER_TEMP/drafted.json"
+          if [ -z "$(git status --porcelain)" ]; then echo "Nothing newly ready."; exit 0; fi
+          B="factory-drafts/$GITHUB_RUN_ID"
+          git checkout --quiet -b "$B"
+          python scripts/build_manifest.py > /dev/null
+          git add factory/intake MANIFEST.sha256
+          git -c user.name="factory-cloud-runner" -c user.email="factory-cloud-runner@users.noreply.github.com" \
+            commit --quiet --no-verify -m "Draft newly ready Factory tasks (pending owner approval)"
+          git push --quiet origin "HEAD:refs/heads/$B"
+          python - "$RUNNER_TEMP/drafted.json" > "$RUNNER_TEMP/drafts-body.md" <<'PY'
+          import json, sys
+          drafted = json.load(open(sys.argv[1]))
+          print("The Factory drafted these tasks; nothing is approved, run or spent yet.\n")
+          print("To approve one, comment its phrase on this pull request, exactly as written (one per comment):\n")
+          for item in drafted:
+              print(f"- `{item['task']}`\n\n  ```\n  {item['approval_phrase']}\n  ```\n")
+          print("Each approval is recorded here automatically. Then merge this pull request to run the approved tasks.")
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Factory: approve newly ready tasks" -f head="$B" -f base=main \
+            -F body=@"$RUNNER_TEMP/drafts-body.md" --jq .html_url
 
       - name: Keep run results
         if: always() && steps.gate.outputs.active == 'true'

@@ -1,0 +1,74 @@
+name: factory-owner-approval
+
+# Records a task approval when the owner comments its exact phrase on a
+# factory-drafts/ pull request. Runs main's code only; never runs, merges or spends.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-owner-approval
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    if: >-
+      github.repository == 'timbrydges/timscodefactory' &&
+      github.event.issue.pull_request &&
+      github.event.comment.user.id == 214414801 &&
+      startsWith(github.event.comment.body, 'Approve task ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write  # Push the approval commit to the factory-drafts/ branch only.
+      pull-requests: write  # Reply on the pull request.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: python -m pip install --require-hashes -r requirements-ci.txt
+
+      - name: Record the owner's approval on the drafts branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/pull.json"
+          B=$(python scripts/github_owner_loop.py check-branch --pull "$RUNNER_TEMP/pull.json")
+          # The branch may differ from main only in Factory intake data, so it runs main's code.
+          git fetch --quiet origin "refs/heads/$B"
+          changed=$(git diff --name-only origin/main...FETCH_HEAD)
+          if printf '%s\n' "$changed" | grep -v -E '^(factory/intake/|factory/projects/|MANIFEST\.sha256$)' | grep -q .; then
+            echo "Drafts branch changes files outside Factory intake data; nothing recorded."; exit 1
+          fi
+          git checkout --quiet -B "$B" FETCH_HEAD
+          python scripts/github_owner_loop.py approve-comment --event "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/approved.json"
+          python scripts/build_manifest.py > /dev/null
+          git add factory/intake factory/projects MANIFEST.sha256
+          git -c user.name="factory-owner-approval" -c user.email="factory-owner-approval@users.noreply.github.com" \
+            commit --quiet --no-verify -m "Owner-approved $(python -c "import json;print(json.load(open('$RUNNER_TEMP/approved.json'))['task'])") (approval comment)"
+          git push --quiet origin "HEAD:refs/heads/$B"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            -f body="Approval recorded for \`$(python -c "import json;print(json.load(open('$RUNNER_TEMP/approved.json'))['task'])")\`. Merge this pull request to run it (within the cloud runner's caps)." > /dev/null
+
+      - name: Report a rejected approval
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            -f body="No approval was recorded: the comment must be exactly one current approval phrase, from the owner, on an open factory-drafts/ pull request. See the run log." > /dev/null
