@@ -1,0 +1,41 @@
+{
+  "attempt_id": "jvzoo-ipn-001",
+  "factory_commit": "9b0c513d06945200b3e5c0dbd54d8b8c3b3e5cb5",
+  "outcome": {
+    "entry_id": "jvzoo-ipn-001",
+    "result": {
+      "artifact_digest": "sha256:c162fa2b23c7746101b45865874cd4bb3b11724908fcd9b7d26bbd797a13a22d",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:a64e97825bd7ca827c566e2b5174452f5f798fe7416f9c1ffeb7d3b6c022992f",
+      "review_input_digest": "sha256:cfdec2e385b9369ab0ba144119b6aa937248f794f518256ea81c1bd645410147",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:6f67dfd81080de0026a58620f0027e3b476ee5cca1a47fe0c1cbca5497fe9fc9"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00998800",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add JVZoo IPN parsing, route dispatch, and parser regression tests."
+    },
+    "qa": {
+      "cost_usd": "0.00828750",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.02960400",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.04787950",
+  "uncertain_max_usd": "0"
+}
