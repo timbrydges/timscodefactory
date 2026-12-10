@@ -1,0 +1,41 @@
+{
+  "attempt_id": "bridge-page-editor-v3-part1-001",
+  "factory_commit": "dd77d253e8274c89f3073dee4106dc6a874b1398",
+  "outcome": {
+    "entry_id": "bridge-page-editor-v3-part1-001",
+    "result": {
+      "artifact_digest": "sha256:ead2cac5f9fe64debf5638d859827a61b26f0e70249c5bbd624e7dae9b39d50a",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:1298eb3432dd4bbd195a458b3a4209d22de55b0e3ec8fd02a309413983aef4b5",
+      "review_input_digest": "sha256:5fd01a0d3b2e2c95a7264546328d7a375471c14afb744f33f5ed2804357785e2",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:b99460a7ca01e4997aa9b0be2b79c1d7ca5fdd9306acad4083e104c28d16a3cf"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01739200",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Harden bonus selection against stale items, locally type bridge page query rows, and add regression coverage for bridge helpers and dashboard integration."
+    },
+    "qa": {
+      "cost_usd": "0.02548050",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.10125600",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.14412850",
+  "uncertain_max_usd": "0"
+}
