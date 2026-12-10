@@ -1,0 +1,30 @@
+{
+  "attempt_id": "affiliate-sales-list-001",
+  "factory_commit": "5c3fd55c75fdca31a18ede9d4f6018572f82a6e2",
+  "outcome": {
+    "entry_id": "affiliate-sales-list-001",
+    "result": {
+      "error_type": "AnthropicProviderProtocolError",
+      "failure_code": "request_byte_limit",
+      "phase": "REVIEW",
+      "status": "NEEDS_RECONCILIATION"
+    },
+    "status": "NEEDS_RECONCILIATION"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01457300",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add an owner-scoped server-rendered sales and refunds table to the dashboard, with regression checks."
+    },
+    "reviewer": {
+      "failure_code": "request_byte_limit",
+      "max_cost_usd": "0.25",
+      "state": "FAILED"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.01457300",
+  "uncertain_max_usd": "0.25"
+}
