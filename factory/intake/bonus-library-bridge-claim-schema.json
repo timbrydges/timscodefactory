@@ -1,0 +1,106 @@
+{
+  "approved_by": null,
+  "contract_digest": "sha256:0f6b393b5006fd50033c54aeddaf98881d86468baacee9f801c8ca46009e1639",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "supabase/migrations/20261203000000_bridge_claim.sql",
+        "text": "and p.delivery_token = p_delivery_token",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261203000000_bridge_claim.sql",
+        "text": "where char_length(p_delivery_token) = 64",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261203000000_bridge_claim.sql",
+        "text": "revoke all on function public.claim_bridge_page(text) from public;",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261203000000_bridge_claim.sql",
+        "text": "using (bucket_id = 'bonus-sources' and public.is_claimable_bonus_source(name));",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261203000000_bridge_claim.sql",
+        "text": "webhook_token",
+        "type": "source_excludes"
+      }
+    ],
+    "allowed_paths": [
+      "supabase/migrations/20261203000000_bridge_claim.sql",
+      "tests/bridge-claim-schema.test.mjs"
+    ],
+    "builder_test": "tests/bridge-claim-schema.test.mjs",
+    "idea_id": "bridge-claim-schema",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Add the narrow buyer claim path: a function that, for a published page's secret delivery token, lists that page's approved bonuses, and a storage rule that lets buyers sign short-lived downloads of exactly those files.",
+    "reference_files": {
+      "supabase/migrations/20261203000000_bridge_claim.sql": "-- Buyer claim: whoever holds a published page's secret delivery token may list that\n-- page's approved bonuses and download their files, and nothing else. The token is\n-- the proof of purchase (it is shown only to buyers by the network). Owner ids,\n-- item ids and the webhook token are never returned. Refund handling comes later.\ncreate or replace function public.claim_bridge_page(p_delivery_token text)\nreturns jsonb\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select jsonb_build_object(\n    'product_name', p.product_name,\n    'bonuses', coalesce((\n      select jsonb_agg(jsonb_build_object(\n          'title', i.title,\n          'description', i.description,\n          'cover_object_path', i.cover_object_path,\n          'source_object_path', i.source_object_path)\n        order by b.position, i.title)\n      from public.bridge_page_bonuses b\n      join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n      where b.page_id = p.id and i.status = 'approved' and i.archived_at is null\n    ), '[]'::jsonb))\n  from public.bridge_pages p\n  where char_length(p_delivery_token) = 64\n    and p.delivery_token = p_delivery_token\n    and p.published\n$$;\n\n-- True only for the file of an approved, unarchived bonus on a published page.\ncreate or replace function public.is_claimable_bonus_source(p_object_path text)\nreturns boolean\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select exists (\n    select 1\n    from public.bridge_page_bonuses b\n    join public.bridge_pages p on p.id = b.page_id and p.published\n    join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n    where i.source_bucket = 'bonus-sources'\n      and i.source_object_path = p_object_path\n      and i.status = 'approved' and i.archived_at is null)\n$$;\n\nrevoke all on function public.claim_bridge_page(text) from public;\nrevoke all on function public.is_claimable_bonus_source(text) from public;\ngrant execute on function public.claim_bridge_page(text) to anon, authenticated;\ngrant execute on function public.is_claimable_bonus_source(text) to anon, authenticated;\n\n-- Buyers may sign a short-lived URL for exactly those files; every other object stays private.\ncreate policy \"claim_read_published_bonus_sources\" on storage.objects\n  for select to anon, authenticated\n  using (bucket_id = 'bonus-sources' and public.is_claimable_bonus_source(name));\n"
+    },
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "This task adds only the database migration; no application code changes.",
+      "Write tests/bridge-claim-schema.test.mjs that reads the migration file and asserts both functions are security definer with set search_path = '', that execute is revoked from public and granted to anon and authenticated, that the claim function requires a 64-character token and a published page, that the storage policy is limited to the bonus-sources bucket, and that the file never mentions webhook_token or owner_id in a returned field."
+    ],
+    "schema_migration": true,
+    "source_file_bytes": {},
+    "source_manifest_digest": "sha256:714cc58416eef15b1a005376dc84ca4c88262e876b08a20d18ba1c7eb67949e5",
+    "target_commit": "ee9afe4f09d33d9128967b494de359f4b9ea4edc"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "PENDING_APPROVAL",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-bridge-claim-schema, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. supabase/migrations/20261203000000_bridge_claim.sql contains \\\"and p.delivery_token = p_delivery_token\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261203000000_bridge_claim.sql\").includes(\"and p.delivery_token = p_delivery_token\"));\n});\n\ntest(\"2. supabase/migrations/20261203000000_bridge_claim.sql contains \\\"where char_length(p_delivery_token) = 64\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261203000000_bridge_claim.sql\").includes(\"where char_length(p_delivery_token) = 64\"));\n});\n\ntest(\"3. supabase/migrations/20261203000000_bridge_claim.sql contains \\\"revoke all on function public.claim_bridge_page(text) from public;\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261203000000_bridge_claim.sql\").includes(\"revoke all on function public.claim_bridge_page(text) from public;\"));\n});\n\ntest(\"4. supabase/migrations/20261203000000_bridge_claim.sql contains \\\"using (bucket_id = 'bonus-sources' and public.is_claimable_bonus_source(name));\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261203000000_bridge_claim.sql\").includes(\"using (bucket_id = 'bonus-sources' and public.is_claimable_bonus_source(name));\"));\n});\n\ntest(\"5. supabase/migrations/20261203000000_bridge_claim.sql does not contain \\\"webhook_token\\\"\", async () => {\n  assert.equal(source(\"supabase/migrations/20261203000000_bridge_claim.sql\").includes(\"webhook_token\"), false);\n});\n\ntest(\"6. supabase/migrations/20261203000000_bridge_claim.sql matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"supabase/migrations/20261203000000_bridge_claim.sql\", import.meta.url))).digest('hex'), \"54cb9dee9361fb0eb4f53f0fc845e811fade245d3f4453a3101d0923fd8fe41d\");\n});\n",
+        "path": "tests/factory-acceptance/bridge-claim-schema.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "supabase/migrations/20261203000000_bridge_claim.sql",
+      "tests/bridge-claim-schema.test.mjs"
+    ],
+    "builder_test_path": "tests/bridge-claim-schema.test.mjs",
+    "constraints": [
+      "Schema changes only through the migration file named here; the owner applies it in Supabase before release",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "bridge-claim-schema",
+    "model": "gpt-6.1-terra",
+    "objective": "Add the narrow buyer claim path: a function that, for a published page's secret delivery token, lists that page's approved bonuses, and a storage rule that lets buyers sign short-lived downloads of exactly those files.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_files": {
+      "supabase/migrations/20261203000000_bridge_claim.sql": "-- Buyer claim: whoever holds a published page's secret delivery token may list that\n-- page's approved bonuses and download their files, and nothing else. The token is\n-- the proof of purchase (it is shown only to buyers by the network). Owner ids,\n-- item ids and the webhook token are never returned. Refund handling comes later.\ncreate or replace function public.claim_bridge_page(p_delivery_token text)\nreturns jsonb\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select jsonb_build_object(\n    'product_name', p.product_name,\n    'bonuses', coalesce((\n      select jsonb_agg(jsonb_build_object(\n          'title', i.title,\n          'description', i.description,\n          'cover_object_path', i.cover_object_path,\n          'source_object_path', i.source_object_path)\n        order by b.position, i.title)\n      from public.bridge_page_bonuses b\n      join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n      where b.page_id = p.id and i.status = 'approved' and i.archived_at is null\n    ), '[]'::jsonb))\n  from public.bridge_pages p\n  where char_length(p_delivery_token) = 64\n    and p.delivery_token = p_delivery_token\n    and p.published\n$$;\n\n-- True only for the file of an approved, unarchived bonus on a published page.\ncreate or replace function public.is_claimable_bonus_source(p_object_path text)\nreturns boolean\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select exists (\n    select 1\n    from public.bridge_page_bonuses b\n    join public.bridge_pages p on p.id = b.page_id and p.published\n    join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n    where i.source_bucket = 'bonus-sources'\n      and i.source_object_path = p_object_path\n      and i.status = 'approved' and i.archived_at is null)\n$$;\n\nrevoke all on function public.claim_bridge_page(text) from public;\nrevoke all on function public.is_claimable_bonus_source(text) from public;\ngrant execute on function public.claim_bridge_page(text) to anon, authenticated;\ngrant execute on function public.is_claimable_bonus_source(text) to anon, authenticated;\n\n-- Buyers may sign a short-lived URL for exactly those files; every other object stays private.\ncreate policy \"claim_read_published_bonus_sources\" on storage.objects\n  for select to anon, authenticated\n  using (bucket_id = 'bonus-sources' and public.is_claimable_bonus_source(name));\n"
+    },
+    "regression_acceptance_tests": [],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "This task adds only the database migration; no application code changes.",
+      "Write tests/bridge-claim-schema.test.mjs that reads the migration file and asserts both functions are security definer with set search_path = '', that execute is revoked from public and granted to anon and authenticated, that the claim function requires a 64-character token and a published page, that the storage policy is limited to the bonus-sources bucket, and that the file never mentions webhook_token or owner_id in a returned field.",
+      "Create supabase/migrations/20261203000000_bridge_claim.sql with exactly the content given in reference_files[\"supabase/migrations/20261203000000_bridge_claim.sql\"], byte for byte (the acceptance test checks its SHA-256).",
+      "Write regression tests in tests/bridge-claim-schema.test.mjs; the Factory-owned tests in tests/factory-acceptance/bridge-claim-schema.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {},
+    "source_manifest_digest": "sha256:714cc58416eef15b1a005376dc84ca4c88262e876b08a20d18ba1c7eb67949e5",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "ee9afe4f09d33d9128967b494de359f4b9ea4edc",
+    "task_id": "bonus-library-bridge-claim-schema"
+  }
+}
