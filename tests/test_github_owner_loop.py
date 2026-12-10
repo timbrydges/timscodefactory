@@ -62,7 +62,7 @@ class OwnerLoopTests(unittest.TestCase):
         calls = []
         def approve(task, phrase):
             calls.append((task, phrase))
-            return {'status': 'APPROVED'}
+            return {'status': 'APPROVED', 'task': '/runner/factory/projects/x/task.json'}
         self.assertEqual(loop.approve_comment(event(), approve=approve),
                          {'task': 'bonus-library-bridge-claim-page', 'status': 'APPROVED'})
         self.assertEqual(calls, [('bonus-library-bridge-claim-page', PHRASE)])
