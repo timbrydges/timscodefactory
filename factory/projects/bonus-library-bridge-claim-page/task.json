@@ -1,0 +1,64 @@
+{
+  "acceptance_tests": [
+    {
+      "content": "// Factory-owned acceptance tests for bonus-library-bridge-claim-page, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/lib/supabase/proxy.ts contains \\\"pathname.startsWith(\\\\\\\"/claim/\\\\\\\")\\\"\", async () => {\n  assert.ok(source(\"src/lib/supabase/proxy.ts\").includes(\"pathname.startsWith(\\\"/claim/\\\")\"));\n});\n\ntest(\"2. src/app/claim/[token]/page.tsx contains \\\"rpc(\\\\\\\"claim_bridge_page\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/claim/[token]/page.tsx\").includes(\"rpc(\\\"claim_bridge_page\\\"\"));\n});\n\ntest(\"3. src/app/claim/[token]/page.tsx contains \\\"notFound()\\\"\", async () => {\n  assert.ok(source(\"src/app/claim/[token]/page.tsx\").includes(\"notFound()\"));\n});\n\ntest(\"4. src/app/claim/[token]/page.tsx contains \\\"/^[a-z0-9]{64}$/\\\"\", async () => {\n  assert.ok(source(\"src/app/claim/[token]/page.tsx\").includes(\"/^[a-z0-9]{64}$/\"));\n});\n\ntest(\"5. src/app/claim/[token]/page.tsx contains \\\"from(\\\\\\\"bonus-sources\\\\\\\")\\\"\", async () => {\n  assert.ok(source(\"src/app/claim/[token]/page.tsx\").includes(\"from(\\\"bonus-sources\\\")\"));\n});\n\ntest(\"6. src/app/claim/[token]/page.tsx contains \\\"no-referrer\\\"\", async () => {\n  assert.ok(source(\"src/app/claim/[token]/page.tsx\").includes(\"no-referrer\"));\n});\n\ntest(\"7. src/app/claim/[token]/page.tsx contains \\\"force-dynamic\\\"\", async () => {\n  assert.ok(source(\"src/app/claim/[token]/page.tsx\").includes(\"force-dynamic\"));\n});\n\ntest(\"8. src/app/claim/[token]/page.tsx does not contain \\\"webhook_token\\\"\", async () => {\n  assert.equal(source(\"src/app/claim/[token]/page.tsx\").includes(\"webhook_token\"), false);\n});\n\ntest(\"9. src/app/claim/[token]/page.tsx does not contain \\\"\\\\\\\"use client\\\\\\\"\\\"\", async () => {\n  assert.equal(source(\"src/app/claim/[token]/page.tsx\").includes(\"\\\"use client\\\"\"), false);\n});\n\ntest(\"10. src/lib/supabase/server.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/lib/supabase/server.ts\", import.meta.url))).digest('hex'), \"8216169fd7b10c6203ddb94ad32aced7b88089562c77207280593affe128527c\");\n});\n\ntest(\"11. src/app/b/[slug]/page.tsx matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/app/b/[slug]/page.tsx\", import.meta.url))).digest('hex'), \"893539f28dc9d021f55151c4db5e283f699f23f8b841aa26712df63517240916\");\n});\n",
+      "path": "tests/factory-acceptance/bridge-claim-page.acceptance.test.mjs"
+    }
+  ],
+  "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+  "allowed_paths": [
+    "src/app/claim/[token]/page.tsx",
+    "src/lib/supabase/proxy.ts",
+    "tests/bridge-claim-page.test.mjs",
+    "src/lib/supabase/server.ts",
+    "src/app/b/[slug]/page.tsx"
+  ],
+  "builder_test_path": "tests/bridge-claim-page.test.mjs",
+  "constraints": [
+    "No schema migrations",
+    "No new services",
+    "No credential changes",
+    "No production writes",
+    "No network calls"
+  ],
+  "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+  "depends_on": [
+    "bridge-claim-schema"
+  ],
+  "execution_authorized": false,
+  "input_class": "standard",
+  "intake_id": "bridge-claim-page",
+  "model": "gpt-6.1-terra",
+  "objective": "Give buyers their bonuses at /claim/<delivery_token>: the product name and each bonus with its cover, description and a short-lived download link.",
+  "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+  "qa_model": "gemini-3.8-flash",
+  "reference_paths": [
+    "src/lib/supabase/server.ts",
+    "src/app/b/[slug]/page.tsx"
+  ],
+  "regression_acceptance_tests": [],
+  "release_authorized": false,
+  "repository": "timbrydges/bonus-library",
+  "requirements": [
+    "In src/lib/supabase/proxy.ts let signed-out buyers open claim pages: add const publicClaimRoute = request.nextUrl.pathname.startsWith(\"/claim/\"); and add && !publicClaimRoute to the condition that redirects signed-out visitors to /login. Change nothing else; use anchored edits.",
+    "Create src/app/claim/[token]/page.tsx, a server component: export default async function ClaimPage({ params }: { params: Promise<{ token: string }> }). When token does not match /^[a-z0-9]{64}$/ call notFound() from next/navigation before any database call. Use createClient from \"@/lib/supabase/server\" and call supabase.rpc(\"claim_bridge_page\", { p_delivery_token: token }); when the result is null or an error, call notFound(). The client is untyped: type the result locally as { product_name: string; bonuses: { title: string | null; description: string | null; cover_object_path: string | null; source_object_path: string }[] }.",
+    "Sign covers with supabase.storage.from(\"bonus-generated\").createSignedUrls(coverPaths, 3600) and files with supabase.storage.from(\"bonus-sources\").createSignedUrls(sourcePaths, 900, { download: true }). Show a bonus without an image when its cover is missing or could not be signed, and show the text \"Download unavailable, refresh the page\" instead of a link when its file could not be signed.",
+    "Render: h1 \"Your bonuses for ${product_name}\", a paragraph \"Download links expire after 15 minutes; refresh this page for new ones.\", then one article per bonus with the cover img (alt = title), the title in h3, the description and a link with the text \"Download\" to its signed file URL with rel=\"noopener noreferrer\". Use plain JSX with inline styles; no new dependencies. Never render the token, object paths, owner_id or item ids.",
+    "Export const metadata with title \"Your bonuses\", robots { index: false, follow: false } and referrer \"no-referrer\", and export const dynamic = \"force-dynamic\".",
+    "Reference only, shown so the code can match them; do not change: src/lib/supabase/server.ts, src/app/b/[slug]/page.tsx.",
+    "Write regression tests in tests/bridge-claim-page.test.mjs; the Factory-owned tests in tests/factory-acceptance/bridge-claim-page.acceptance.test.mjs must pass unchanged."
+  ],
+  "reviewer_model": "claude-opus-5-5",
+  "schema_version": 1,
+  "signing_authorized": false,
+  "source_file_bytes": {
+    "src/app/b/[slug]/page.tsx": 2817,
+    "src/lib/supabase/proxy.ts": 1681,
+    "src/lib/supabase/server.ts": 693
+  },
+  "source_manifest_digest": "sha256:837abb8a383c3702e47333817b1e9eb8c04780d5c5c9c7176c0cdb21a9a76576",
+  "spending_authorized": false,
+  "status": "OFFLINE_PREPARATION",
+  "target_commit": "b88f229cfa01d3f28c8739cb3b0da7ca29f80383",
+  "task_id": "bonus-library-bridge-claim-page"
+}
