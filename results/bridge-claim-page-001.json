@@ -1,0 +1,41 @@
+{
+  "attempt_id": "bridge-claim-page-001",
+  "factory_commit": "5c3fd55c75fdca31a18ede9d4f6018572f82a6e2",
+  "outcome": {
+    "entry_id": "bridge-claim-page-001",
+    "result": {
+      "artifact_digest": "sha256:8eff13f2eaa6b60dd3f0c3f8c972711e441059477b3aa2cb21609a70d85f0870",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:b3ddbdb55640d6af5be0798a3d154d2ccc388d9eba53d9c5192bce36d74bb9c4",
+      "review_input_digest": "sha256:3697da6accc8fe85cd04ecbb56cafbbd48ac1c3e0d91dde41510a00968ddd8e3",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:6f47ad6d70e46afd990cdea79954cc64a817b83e002d773c8992bee13ad01454"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01912800",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add a public, dynamic claim page with short-lived signed bonus assets and regression coverage."
+    },
+    "qa": {
+      "cost_usd": "0.01133100",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.04246400",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.07292300",
+  "uncertain_max_usd": "0"
+}
