@@ -1,0 +1,101 @@
+{
+  "approved_by": "tim_brydges",
+  "contract_digest": "sha256:6e0813448ee3524febb7f46648a63e62e79593bfd0c8f2797443a5bf2b6e13ad",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "supabase/migrations/20261204000000_claim_link_rotation.sql",
+        "text": "if not private.is_bonus_library_owner() then",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261204000000_claim_link_rotation.sql",
+        "text": "where id = p_page_id and owner_id = (select auth.uid());",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261204000000_claim_link_rotation.sql",
+        "text": "revoke all on function public.rotate_delivery_token(uuid) from public, anon;",
+        "type": "source_contains"
+      },
+      {
+        "path": "supabase/migrations/20261204000000_claim_link_rotation.sql",
+        "text": "webhook_token",
+        "type": "source_excludes"
+      }
+    ],
+    "allowed_paths": [
+      "supabase/migrations/20261204000000_claim_link_rotation.sql",
+      "tests/claim-rotation-schema.test.mjs"
+    ],
+    "builder_test": "tests/claim-rotation-schema.test.mjs",
+    "idea_id": "claim-rotation-schema",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Let the owner replace a bridge page's secret delivery token, so a leaked Buyer Bonus URL stops working at once.",
+    "reference_files": {
+      "supabase/migrations/20261204000000_claim_link_rotation.sql": "-- Claim-link rotation: the owner replaces a page's secret delivery token, so a\n-- leaked Buyer Bonus URL stops working at once. Only the page's owner may rotate\n-- it; the new token is server-generated and returned once to that owner.\ncreate or replace function public.rotate_delivery_token(p_page_id uuid)\nreturns text\nlanguage plpgsql\nsecurity definer\nset search_path = ''\nas $$\ndeclare\n  v_token text;\nbegin\n  if not private.is_bonus_library_owner() then\n    raise exception 'only the library owner may rotate claim links';\n  end if;\n  v_token := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');\n  update public.bridge_pages\n  set delivery_token = v_token, updated_at = now()\n  where id = p_page_id and owner_id = (select auth.uid());\n  if not found then\n    raise exception 'bridge page not found';\n  end if;\n  return v_token;\nend;\n$$;\n\nrevoke all on function public.rotate_delivery_token(uuid) from public, anon;\ngrant execute on function public.rotate_delivery_token(uuid) to authenticated;\n"
+    },
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "This task adds only the database migration; no application code changes.",
+      "Write tests/claim-rotation-schema.test.mjs that reads the migration file and asserts the function is security definer with set search_path = '', checks private.is_bonus_library_owner(), updates only the caller's own page (owner_id = (select auth.uid())), raises when no page was updated, revokes execute from public and anon, grants it only to authenticated, and never mentions webhook_token."
+    ],
+    "schema_migration": true,
+    "source_file_bytes": {},
+    "source_manifest_digest": "sha256:837abb8a383c3702e47333817b1e9eb8c04780d5c5c9c7176c0cdb21a9a76576",
+    "target_commit": "b88f229cfa01d3f28c8739cb3b0da7ca29f80383"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "APPROVED",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-claim-rotation-schema, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. supabase/migrations/20261204000000_claim_link_rotation.sql contains \\\"if not private.is_bonus_library_owner() then\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261204000000_claim_link_rotation.sql\").includes(\"if not private.is_bonus_library_owner() then\"));\n});\n\ntest(\"2. supabase/migrations/20261204000000_claim_link_rotation.sql contains \\\"where id = p_page_id and owner_id = (select auth.uid());\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261204000000_claim_link_rotation.sql\").includes(\"where id = p_page_id and owner_id = (select auth.uid());\"));\n});\n\ntest(\"3. supabase/migrations/20261204000000_claim_link_rotation.sql contains \\\"revoke all on function public.rotate_delivery_token(uuid) from public, anon;\\\"\", async () => {\n  assert.ok(source(\"supabase/migrations/20261204000000_claim_link_rotation.sql\").includes(\"revoke all on function public.rotate_delivery_token(uuid) from public, anon;\"));\n});\n\ntest(\"4. supabase/migrations/20261204000000_claim_link_rotation.sql does not contain \\\"webhook_token\\\"\", async () => {\n  assert.equal(source(\"supabase/migrations/20261204000000_claim_link_rotation.sql\").includes(\"webhook_token\"), false);\n});\n\ntest(\"5. supabase/migrations/20261204000000_claim_link_rotation.sql matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"supabase/migrations/20261204000000_claim_link_rotation.sql\", import.meta.url))).digest('hex'), \"5adefc101defcc84b4afc46023e153f66c98f0957f738dadd128f37166b7e56e\");\n});\n",
+        "path": "tests/factory-acceptance/claim-rotation-schema.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "supabase/migrations/20261204000000_claim_link_rotation.sql",
+      "tests/claim-rotation-schema.test.mjs"
+    ],
+    "builder_test_path": "tests/claim-rotation-schema.test.mjs",
+    "constraints": [
+      "Schema changes only through the migration file named here; the owner applies it in Supabase before release",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "claim-rotation-schema",
+    "model": "gpt-6.1-terra",
+    "objective": "Let the owner replace a bridge page's secret delivery token, so a leaked Buyer Bonus URL stops working at once.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_files": {
+      "supabase/migrations/20261204000000_claim_link_rotation.sql": "-- Claim-link rotation: the owner replaces a page's secret delivery token, so a\n-- leaked Buyer Bonus URL stops working at once. Only the page's owner may rotate\n-- it; the new token is server-generated and returned once to that owner.\ncreate or replace function public.rotate_delivery_token(p_page_id uuid)\nreturns text\nlanguage plpgsql\nsecurity definer\nset search_path = ''\nas $$\ndeclare\n  v_token text;\nbegin\n  if not private.is_bonus_library_owner() then\n    raise exception 'only the library owner may rotate claim links';\n  end if;\n  v_token := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');\n  update public.bridge_pages\n  set delivery_token = v_token, updated_at = now()\n  where id = p_page_id and owner_id = (select auth.uid());\n  if not found then\n    raise exception 'bridge page not found';\n  end if;\n  return v_token;\nend;\n$$;\n\nrevoke all on function public.rotate_delivery_token(uuid) from public, anon;\ngrant execute on function public.rotate_delivery_token(uuid) to authenticated;\n"
+    },
+    "regression_acceptance_tests": [],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "This task adds only the database migration; no application code changes.",
+      "Write tests/claim-rotation-schema.test.mjs that reads the migration file and asserts the function is security definer with set search_path = '', checks private.is_bonus_library_owner(), updates only the caller's own page (owner_id = (select auth.uid())), raises when no page was updated, revokes execute from public and anon, grants it only to authenticated, and never mentions webhook_token.",
+      "Create supabase/migrations/20261204000000_claim_link_rotation.sql with exactly the content given in reference_files[\"supabase/migrations/20261204000000_claim_link_rotation.sql\"], byte for byte (the acceptance test checks its SHA-256).",
+      "Write regression tests in tests/claim-rotation-schema.test.mjs; the Factory-owned tests in tests/factory-acceptance/claim-rotation-schema.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {},
+    "source_manifest_digest": "sha256:837abb8a383c3702e47333817b1e9eb8c04780d5c5c9c7176c0cdb21a9a76576",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "b88f229cfa01d3f28c8739cb3b0da7ca29f80383",
+    "task_id": "bonus-library-claim-rotation-schema"
+  }
+}
