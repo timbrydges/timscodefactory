@@ -1,0 +1,137 @@
+{
+  "approved_by": null,
+  "contract_digest": "sha256:2f04961064d9ba97116550e1ea8ea22516295cb5420f0cf89d2778ca2b1412b3",
+  "idea": {
+    "acceptance": [
+      {
+        "module": "src/lib/jvzoo-ipn.ts",
+        "names": [
+          "parseJvzooIpn"
+        ],
+        "type": "exports"
+      },
+      {
+        "path": "src/lib/jvzoo-ipn.ts",
+        "text": "cverify",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/api/ipn/[network]/[token]/route.ts",
+        "text": "parseJvzooIpn",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/api/ipn/[network]/[token]/route.ts",
+        "text": "parseWarriorPlusIpn",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/api/ipn/[network]/[token]/route.ts",
+        "text": "rpc(\"record_affiliate_sale\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/api/ipn/[network]/[token]/route.ts",
+        "text": "/^[0-9a-f]{64}$/",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/api/ipn/[network]/[token]/route.ts",
+        "text": "console.log",
+        "type": "source_excludes"
+      }
+    ],
+    "allowed_paths": [
+      "src/lib/jvzoo-ipn.ts",
+      "src/app/api/ipn/[network]/[token]/route.ts",
+      "tests/jvzoo-ipn.test.mjs"
+    ],
+    "builder_test": "tests/jvzoo-ipn.test.mjs",
+    "idea_id": "jvzoo-ipn",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Receive JVZoo sale notifications at each bridge page's secret webhook URL and record sales and refunds, alongside WarriorPlus, so JVZoo buyers can claim their bonuses.",
+    "reference_paths": [
+      "src/lib/warriorplus-ipn.ts",
+      "tests/warriorplus-ipn.test.mjs"
+    ],
+    "reference_sha256": {
+      "src/lib/warriorplus-ipn.ts": "b7a3c4f3fb7f9fbd7b4891f5a3c9fee76aeca6e6d25000f96cde9c9442d8dbfd",
+      "tests/warriorplus-ipn.test.mjs": "25d1fa8a6e82c5d3ae7d0edcab8133d8f624a0ead957b1c5106e35e21c8a2539"
+    },
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Create src/lib/jvzoo-ipn.ts with export function parseJvzooIpn(fields: Record<string, string>): { saleId: string; event: \"sale\" | \"refund\" | \"other\"; buyerEmail: string | null; payload: Record<string, string> } | null. saleId is ctransreceipt trimmed (return null when it is empty or longer than 200 characters). event: ctransaction uppercased and trimmed; \"SALE\" gives \"sale\"; \"RFND\", \"CGBK\" and \"INSF\" give \"refund\"; anything else gives \"other\". buyerEmail: ccustemail trimmed, or null when empty. payload: at most 40 fields whose names start with \"c\", values cut to 500 characters, and never cverify.",
+      "In src/app/api/ipn/[network]/[token]/route.ts accept network \"jvzoo\" as well as \"warriorplus\" (404 for any other network), import parseJvzooIpn from \"@/lib/jvzoo-ipn\", and parse with parseJvzooIpn when network is \"jvzoo\" and parseWarriorPlusIpn otherwise. Change nothing else; keep every existing status code and the record_affiliate_sale call; use anchored edits.",
+      "Write tests/jvzoo-ipn.test.mjs for parseJvzooIpn: transaction mapping, empty and long receipts, cverify never in the payload, and the 40-field and 500-character limits."
+    ],
+    "source_file_bytes": {
+      "src/app/api/ipn/[network]/[token]/route.ts": 1411,
+      "src/lib/warriorplus-ipn.ts": 835,
+      "tests/warriorplus-ipn.test.mjs": 1689
+    },
+    "source_manifest_digest": "sha256:837abb8a383c3702e47333817b1e9eb8c04780d5c5c9c7176c0cdb21a9a76576",
+    "target_commit": "b88f229cfa01d3f28c8739cb3b0da7ca29f80383"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "PENDING_APPROVAL",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-jvzoo-ipn, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\nimport * as m0 from \"../../src/lib/jvzoo-ipn.ts\";\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/lib/jvzoo-ipn.ts exports parseJvzooIpn\", async () => {\n  assert.notEqual(m0[\"parseJvzooIpn\"], undefined, \"parseJvzooIpn\");\n});\n\ntest(\"2. src/lib/jvzoo-ipn.ts contains \\\"cverify\\\"\", async () => {\n  assert.ok(source(\"src/lib/jvzoo-ipn.ts\").includes(\"cverify\"));\n});\n\ntest(\"3. src/app/api/ipn/[network]/[token]/route.ts contains \\\"parseJvzooIpn\\\"\", async () => {\n  assert.ok(source(\"src/app/api/ipn/[network]/[token]/route.ts\").includes(\"parseJvzooIpn\"));\n});\n\ntest(\"4. src/app/api/ipn/[network]/[token]/route.ts contains \\\"parseWarriorPlusIpn\\\"\", async () => {\n  assert.ok(source(\"src/app/api/ipn/[network]/[token]/route.ts\").includes(\"parseWarriorPlusIpn\"));\n});\n\ntest(\"5. src/app/api/ipn/[network]/[token]/route.ts contains \\\"rpc(\\\\\\\"record_affiliate_sale\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/api/ipn/[network]/[token]/route.ts\").includes(\"rpc(\\\"record_affiliate_sale\\\"\"));\n});\n\ntest(\"6. src/app/api/ipn/[network]/[token]/route.ts contains \\\"/^[0-9a-f]{64}$/\\\"\", async () => {\n  assert.ok(source(\"src/app/api/ipn/[network]/[token]/route.ts\").includes(\"/^[0-9a-f]{64}$/\"));\n});\n\ntest(\"7. src/app/api/ipn/[network]/[token]/route.ts does not contain \\\"console.log\\\"\", async () => {\n  assert.equal(source(\"src/app/api/ipn/[network]/[token]/route.ts\").includes(\"console.log\"), false);\n});\n\ntest(\"8. src/lib/warriorplus-ipn.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/lib/warriorplus-ipn.ts\", import.meta.url))).digest('hex'), \"b7a3c4f3fb7f9fbd7b4891f5a3c9fee76aeca6e6d25000f96cde9c9442d8dbfd\");\n});\n\ntest(\"9. tests/warriorplus-ipn.test.mjs matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"tests/warriorplus-ipn.test.mjs\", import.meta.url))).digest('hex'), \"25d1fa8a6e82c5d3ae7d0edcab8133d8f624a0ead957b1c5106e35e21c8a2539\");\n});\n",
+        "path": "tests/factory-acceptance/jvzoo-ipn.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "src/lib/jvzoo-ipn.ts",
+      "src/app/api/ipn/[network]/[token]/route.ts",
+      "tests/jvzoo-ipn.test.mjs",
+      "src/lib/warriorplus-ipn.ts",
+      "tests/warriorplus-ipn.test.mjs"
+    ],
+    "builder_test_path": "tests/jvzoo-ipn.test.mjs",
+    "constraints": [
+      "No schema migrations",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "jvzoo-ipn",
+    "model": "gpt-6.1-terra",
+    "objective": "Receive JVZoo sale notifications at each bridge page's secret webhook URL and record sales and refunds, alongside WarriorPlus, so JVZoo buyers can claim their bonuses.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_paths": [
+      "src/lib/warriorplus-ipn.ts",
+      "tests/warriorplus-ipn.test.mjs"
+    ],
+    "regression_acceptance_tests": [],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Create src/lib/jvzoo-ipn.ts with export function parseJvzooIpn(fields: Record<string, string>): { saleId: string; event: \"sale\" | \"refund\" | \"other\"; buyerEmail: string | null; payload: Record<string, string> } | null. saleId is ctransreceipt trimmed (return null when it is empty or longer than 200 characters). event: ctransaction uppercased and trimmed; \"SALE\" gives \"sale\"; \"RFND\", \"CGBK\" and \"INSF\" give \"refund\"; anything else gives \"other\". buyerEmail: ccustemail trimmed, or null when empty. payload: at most 40 fields whose names start with \"c\", values cut to 500 characters, and never cverify.",
+      "In src/app/api/ipn/[network]/[token]/route.ts accept network \"jvzoo\" as well as \"warriorplus\" (404 for any other network), import parseJvzooIpn from \"@/lib/jvzoo-ipn\", and parse with parseJvzooIpn when network is \"jvzoo\" and parseWarriorPlusIpn otherwise. Change nothing else; keep every existing status code and the record_affiliate_sale call; use anchored edits.",
+      "Write tests/jvzoo-ipn.test.mjs for parseJvzooIpn: transaction mapping, empty and long receipts, cverify never in the payload, and the 40-field and 500-character limits.",
+      "Reference only, shown so the code can match them; do not change: src/lib/warriorplus-ipn.ts, tests/warriorplus-ipn.test.mjs.",
+      "Write regression tests in tests/jvzoo-ipn.test.mjs; the Factory-owned tests in tests/factory-acceptance/jvzoo-ipn.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {
+      "src/app/api/ipn/[network]/[token]/route.ts": 1411,
+      "src/lib/warriorplus-ipn.ts": 835,
+      "tests/warriorplus-ipn.test.mjs": 1689
+    },
+    "source_manifest_digest": "sha256:837abb8a383c3702e47333817b1e9eb8c04780d5c5c9c7176c0cdb21a9a76576",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "b88f229cfa01d3f28c8739cb3b0da7ca29f80383",
+    "task_id": "bonus-library-jvzoo-ipn"
+  }
+}
