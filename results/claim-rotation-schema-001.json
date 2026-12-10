@@ -1,0 +1,41 @@
+{
+  "attempt_id": "claim-rotation-schema-001",
+  "factory_commit": "5c3fd55c75fdca31a18ede9d4f6018572f82a6e2",
+  "outcome": {
+    "entry_id": "claim-rotation-schema-001",
+    "result": {
+      "artifact_digest": "sha256:be27dcba6cd1b4dee97c911ac9e90e8d27d7ed555b8d208d269ed8d240f957a2",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:beaa1eb0a889338d7e1f3813482e38dc069b4323a6be7e18c4f2d08ca093a0e8",
+      "review_input_digest": "sha256:dcbb6c0ac5e8b0d26d76d6a9057afd99c28fa18fb0e65f36d8c14bbd3bb845dd",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:edb56b2296645bccb67eedb4f4aa87773ff6b6339db9fb8f9b6a4698883fd37c"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00633700",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add the exact claim-link rotation migration and schema regression tests."
+    },
+    "qa": {
+      "cost_usd": "0.00619650",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.02164800",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.03418150",
+  "uncertain_max_usd": "0"
+}
