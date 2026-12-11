@@ -128,6 +128,35 @@ the previous one by digest. First use: the owner's dry run and release of
 `14fa13a` from AWS CloudShell on 2026-11-29 (deployment
 `dpl_HsZD4tKXjRLZvuhCZ3FHcd8ScK9X`, owner live check passed).
 
+### Release from phone
+
+`.github/workflows/bonus-library-release.yml` runs the same script from a GitHub
+comment, so a release needs no PC or CloudShell. The owner (user id 214414801
+only) comments on any issue or pull request here:
+
+1. `Release plan`: read-only. The reply names main's tip, the release in
+   production, the Factory verdicts, each database change to apply in Supabase
+   first, and the exact text to comment.
+2. That text (`Release <sha> to production`, plus `Migrations applied: ...`
+   when there are new migrations): runs `release_bonus_library.py` with every
+   gate above. The reply gives the outcome; the audit record is pushed, never
+   overwritten, to the `factory-release-audit` branch (a new digest chain; the
+   2026-11-29 CloudShell records stay in CloudShell).
+
+One-time owner setup (no long-lived AWS keys):
+
+1. AWS CloudShell: `aws cloudformation deploy --region ca-central-1
+   --stack-name tims-factory-bonus-library-release --capabilities
+   CAPABILITY_NAMED_IAM --template-file
+   infra/roles/bonus-library-release.cloudformation.json`. The role can only
+   read and update the AI-cover budget record, and only from this workflow,
+   on main, in the `bonus-library-release` environment, triggered by the owner.
+2. GitHub > Settings > Environments > New environment
+   `bonus-library-release`, deployment branches: `main` only. Add variable
+   `BONUS_LIBRARY_RELEASE_ROLE_ARN` (the stack output) and secrets
+   `BONUS_LIBRARY_VERCEL_TOKEN` (team-scoped Vercel token) and
+   `BONUS_LIBRARY_READ_TOKEN` (fine-grained, bonus-library, Contents: read).
+
 ### Owner actions still required
 
 1. All three provider keys are in use (OpenAI, Anthropic since 2026-11-27,

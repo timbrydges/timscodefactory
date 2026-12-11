@@ -101,16 +101,32 @@ def preflight(*, sha, repo, approval, migrations_applied, db):
     if git(repo, 'rev-parse', 'origin/main').strip() != sha:
         raise ValueError('release SHA must be the tip of bonus-library main')
     previous, budget = released_commit(db)
-    span = f'{previous}..{sha}' if previous and SHA.fullmatch(previous) else sha
-    added = [p for p in git(repo, 'diff', '--name-only', '--diff-filter=A', span, '--',
-                            'supabase/migrations').split() if p] if previous else []
+    added, verdicts = span_facts(repo, previous, sha)
     unconfirmed = [p for p in added if Path(p).name not in set(migrations_applied)]
     if unconfirmed:
         raise ValueError('apply and confirm these migrations first: ' + ', '.join(unconfirmed))
-    verdicts = [{'attempt': a, 'verdict': v} for a, v in VERDICT.findall(git(repo, 'log', '--format=%B', span))]
     if any(v['verdict'] != 'APPROVE' for v in verdicts):
         raise ValueError('a released Factory commit lacks an APPROVE verdict')
     return {'previous_release': previous, 'budget_record': budget, 'migrations': added, 'reviewer_verdicts': verdicts}
+
+
+def span_facts(repo, previous, sha):
+    """Migrations added and Factory reviewer verdicts in the commits since the released one."""
+    span = f'{previous}..{sha}' if previous and SHA.fullmatch(previous) else sha
+    added = [p for p in git(repo, 'diff', '--name-only', '--diff-filter=A', span, '--',
+                            'supabase/migrations').split() if p] if previous else []
+    verdicts = [{'attempt': a, 'verdict': v} for a, v in VERDICT.findall(git(repo, 'log', '--format=%B', span))]
+    return added, verdicts
+
+
+def plan(*, repo, db):
+    """Read-only: what a release of main's tip would ship. Writes nothing, needs no phrase."""
+    git(repo, 'fetch', '-q', 'origin', 'main')
+    sha = git(repo, 'rev-parse', 'origin/main').strip()
+    previous, _ = released_commit(db)
+    added, verdicts = span_facts(repo, previous, sha)
+    return {'sha': sha, 'subject': git(repo, 'log', '-1', '--format=%s', sha).strip(),
+            'previous_release': previous, 'migrations': added, 'reviewer_verdicts': verdicts}
 
 
 def write_audit(entry, directory=None):
