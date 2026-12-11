@@ -1,0 +1,115 @@
+name: bonus-library-release
+
+# Release from phone: the owner comments `Release plan` (read-only) or the exact
+# `Release <sha> to production` text on any issue or pull request here. Runs main's
+# release_bonus_library.py with all its gates and its write-once audit record.
+# Never merges, edits code, applies SQL or rolls back.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bonus-library-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.repository == 'timbrydges/timscodefactory' &&
+      github.event.comment.user.id == 214414801 &&
+      startsWith(github.event.comment.body, 'Release ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: bonus-library-release
+    permissions:
+      contents: write  # Push audit records to the factory-release-audit branch only.
+      id-token: write  # AWS OIDC: the budget record's read and conditional update only.
+      issues: write  # Reply to the owner's comment.
+      pull-requests: write  # Reply when the comment is on a pull request.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: python -m pip install --require-hashes -r requirements-ci.txt -r requirements-aws-signing.txt
+
+      - uses: aws-actions/configure-aws-credentials@cbe3b392738ccf3f987d68400dafcf4b0624a56c
+        with:
+          role-to-assume: ${{ vars.BONUS_LIBRARY_RELEASE_ROLE_ARN }}
+          aws-region: ca-central-1
+          role-duration-seconds: 900
+
+      - name: Clone bonus-library (read-only) and the audit branch
+        shell: bash
+        env:
+          BONUS_LIBRARY_READ_TOKEN: ${{ secrets.BONUS_LIBRARY_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          umask 077
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf 'https://x-access-token:%s@github.com\n' "$BONUS_LIBRARY_READ_TOKEN" > "$RUNNER_TEMP/keys/git-credentials"
+          git clone --quiet -c credential.helper="store --file=$RUNNER_TEMP/keys/git-credentials" \
+            https://github.com/timbrydges/bonus-library.git "$RUNNER_TEMP/bonus-library"
+          if git fetch --quiet origin factory-release-audit; then
+            git worktree add --quiet -B factory-release-audit "$RUNNER_TEMP/audit" FETCH_HEAD
+          else
+            git worktree add --quiet --orphan -b factory-release-audit "$RUNNER_TEMP/audit"
+          fi
+
+      - name: Plan or release
+        id: release
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.BONUS_LIBRARY_VERCEL_TOKEN }}
+        run: |
+          set -uo pipefail
+          python scripts/release_from_comment.py --event "$GITHUB_EVENT_PATH" --repo "$RUNNER_TEMP/bonus-library" \
+            --audit-dir "$RUNNER_TEMP/audit/release-audit" --reply "$RUNNER_TEMP/reply.md"
+          code=$?
+          rm -f "$RUNNER_TEMP/keys/git-credentials"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          test "$code" -ne 1
+
+      - name: Keep the audit record (write-once, never force-pushed)
+        if: always() && steps.release.outputs.code != ''
+        shell: bash
+        working-directory: ${{ runner.temp }}/audit
+        run: |
+          set -euo pipefail
+          git add release-audit 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git -c user.name="bonus-library-release" -c user.email="bonus-library-release@users.noreply.github.com" \
+            commit --quiet --no-verify -m "Release audit record (comment ${{ github.event.comment.id }})"
+          git push --quiet origin HEAD:refs/heads/factory-release-audit
+
+      - name: Reply to the owner
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          [ -s "$RUNNER_TEMP/reply.md" ] || exit 0
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@"$RUNNER_TEMP/reply.md" > /dev/null
+
+      - name: Report a failed run
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          [ -s "$RUNNER_TEMP/reply.md" ] && exit 0
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
+            -f body="The release workflow failed before it could plan or release; nothing was released. See the run log." > /dev/null
