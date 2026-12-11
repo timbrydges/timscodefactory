@@ -1,0 +1,105 @@
+{
+  "approved_by": null,
+  "contract_digest": "sha256:ed9c5e7d90ea59a20d1d5aeb5b25a1382289e3e6328569d0215c580e987d9379",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "rpc(\"rotate_delivery_token\", { p_page_id: page.id })",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "window.confirm(",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": ">New claim link</button>",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "console.log",
+        "type": "source_excludes"
+      }
+    ],
+    "allowed_paths": [
+      "src/app/dashboard/bridge-page-editor.tsx",
+      "tests/claim-rotation-control.test.mjs"
+    ],
+    "builder_test": "tests/claim-rotation-control.test.mjs",
+    "depends_on": [
+      "claim-rotation-schema"
+    ],
+    "idea_id": "claim-rotation-control",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Add a \"New claim link\" button to each bridge page in the dashboard that replaces its Buyer Bonus URL after the owner confirms.",
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "In src/app/dashboard/bridge-page-editor.tsx add async function rotateClaimLink(page: BridgePageSummary) next to togglePublished, following the same working/pending/message pattern. It first asks window.confirm(\"Replace the Buyer Bonus URL for ${page.productName}? The current link stops working immediately.\") and does nothing when declined. Then it calls createClient().rpc(\"rotate_delivery_token\", { p_page_id: page.id }); on success it sets the message \"New claim link created. Paste the new Buyer Bonus URL into the network.\" and calls startTransition(() => router.refresh()); on error it shows the error message like togglePublished.",
+      "Directly after the Buyer Bonus URL label in each page article, add <button type=\"button\" disabled={working || pending} onClick={() => rotateClaimLink(page)}>New claim link</button>.",
+      "Change nothing else in the file; use anchored edits. Never log or display the token other than in the existing Buyer Bonus URL field."
+    ],
+    "source_file_bytes": {
+      "src/app/dashboard/bridge-page-editor.tsx": 6295
+    },
+    "source_manifest_digest": "sha256:276b089c83ac186f70c8b93265bd62ad9b40e42c88707735b2506a66e955f2b5",
+    "target_commit": "e119abb88b9631c115709478d57c8a497d6c7ff5"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "PENDING_APPROVAL",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-claim-rotation-control, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/app/dashboard/bridge-page-editor.tsx contains \\\"rpc(\\\\\\\"rotate_delivery_token\\\\\\\", { p_page_id: page.id })\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"rpc(\\\"rotate_delivery_token\\\", { p_page_id: page.id })\"));\n});\n\ntest(\"2. src/app/dashboard/bridge-page-editor.tsx contains \\\"window.confirm(\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"window.confirm(\"));\n});\n\ntest(\"3. src/app/dashboard/bridge-page-editor.tsx contains \\\">New claim link</button>\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\">New claim link</button>\"));\n});\n\ntest(\"4. src/app/dashboard/bridge-page-editor.tsx does not contain \\\"console.log\\\"\", async () => {\n  assert.equal(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"console.log\"), false);\n});\n",
+        "path": "tests/factory-acceptance/claim-rotation-control.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "src/app/dashboard/bridge-page-editor.tsx",
+      "tests/claim-rotation-control.test.mjs"
+    ],
+    "builder_test_path": "tests/claim-rotation-control.test.mjs",
+    "constraints": [
+      "No schema migrations",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "depends_on": [
+      "claim-rotation-schema"
+    ],
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "claim-rotation-control",
+    "model": "gpt-6.1-terra",
+    "objective": "Add a \"New claim link\" button to each bridge page in the dashboard that replaces its Buyer Bonus URL after the owner confirms.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "regression_acceptance_tests": [],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "In src/app/dashboard/bridge-page-editor.tsx add async function rotateClaimLink(page: BridgePageSummary) next to togglePublished, following the same working/pending/message pattern. It first asks window.confirm(\"Replace the Buyer Bonus URL for ${page.productName}? The current link stops working immediately.\") and does nothing when declined. Then it calls createClient().rpc(\"rotate_delivery_token\", { p_page_id: page.id }); on success it sets the message \"New claim link created. Paste the new Buyer Bonus URL into the network.\" and calls startTransition(() => router.refresh()); on error it shows the error message like togglePublished.",
+      "Directly after the Buyer Bonus URL label in each page article, add <button type=\"button\" disabled={working || pending} onClick={() => rotateClaimLink(page)}>New claim link</button>.",
+      "Change nothing else in the file; use anchored edits. Never log or display the token other than in the existing Buyer Bonus URL field.",
+      "Write regression tests in tests/claim-rotation-control.test.mjs; the Factory-owned tests in tests/factory-acceptance/claim-rotation-control.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {
+      "src/app/dashboard/bridge-page-editor.tsx": 6295
+    },
+    "source_manifest_digest": "sha256:276b089c83ac186f70c8b93265bd62ad9b40e42c88707735b2506a66e955f2b5",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "e119abb88b9631c115709478d57c8a497d6c7ff5",
+    "task_id": "bonus-library-claim-rotation-control"
+  }
+}
