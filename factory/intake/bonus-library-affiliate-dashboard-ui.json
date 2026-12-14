@@ -1,0 +1,206 @@
+{
+  "approved_by": "tim_brydges",
+  "contract_digest": "sha256:7d41d66cd2957d12ab0cf401e4aaa6e5b85cabae2f88ef6798683ddfead86c23",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "import \"./affiliate-ui.css\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "className=\"form\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "className=\"field-row\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "className=\"bonus-option\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "className=\"page-card\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "className=\"copy-field\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "navigator.clipboard.writeText(",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "Buyer Bonus URL",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "Webhook (IPN) URL",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "validateBridgePage(",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-sales.tsx",
+        "text": "className=\"sales-table\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-sales.tsx",
+        "text": "className=\"table-wrap\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-sales.tsx",
+        "text": "Sale (refunded)",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-ui.css",
+        "text": "@media (max-width: 720px)",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-ui.css",
+        "text": "var(--accent)",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-ui.css",
+        "text": ".page-card",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-ui.css",
+        "text": ".sales-table",
+        "type": "source_contains"
+      }
+    ],
+    "allowed_paths": [
+      "src/app/dashboard/bridge-page-editor.tsx",
+      "src/app/dashboard/affiliate-sales.tsx",
+      "src/app/dashboard/affiliate-ui.css",
+      "tests/affiliate-ui.test.mjs"
+    ],
+    "builder_test": "tests/affiliate-ui.test.mjs",
+    "idea_id": "affiliate-dashboard-ui",
+    "input_class": "large",
+    "model": "gpt-6.1-terra",
+    "objective": "Make the owner's bridge page editor and sales list look professional and easy to use, following the Bonus Library UI design standard, with no change in what they do.",
+    "reference_paths": [
+      "src/app/globals.css"
+    ],
+    "reference_sha256": {
+      "src/app/globals.css": "dce28502edcabaf7a2772a90f3a0b1a44db0893ef0e519d1ac8ba4f6184453ef"
+    },
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/bridge-page-editor-v3-part1.acceptance.test.mjs",
+      "tests/factory-acceptance/affiliate-sales-list.acceptance.test.mjs"
+    ],
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Restyle src/app/dashboard/bridge-page-editor.tsx without changing behaviour: keep every Supabase call, validation, save, publish and existing visible label (including \"Buyer Bonus URL\" and \"Webhook (IPN) URL\") exactly as they work now; change only markup, class names and the copy buttons described here. Use anchored edits.",
+      "Create form: wrap it in a section with className=\"affiliate-panel\", an <h3>New bridge page</h3> and one muted sentence (className=\"panel-note\"): \"Create a page for a product you promote, choose its bonuses, then publish it.\" The <form> uses className=\"form\". Each field is a label above its control (className=\"field\" wrapping a <span> label text and the control). Product name and Page name share a two-column row (className=\"field-row\"); Network and Affiliate link share another; Headline and Text are full width; Text is a 6-row textarea.",
+      "Bonuses: a <fieldset className=\"bonus-picker\"> with <legend>Bonuses to include</legend>; each bonus is a selectable tile (className=\"bonus-option\") containing the checkbox and title, in a responsive grid; when there are no items show <p className=\"empty\">Add bonuses to your library first.</p>. Validation messages are a list with className=\"error\". The submit button reads \"Create page\".",
+      "Existing pages: show each page as a card (className=\"page-card\") with the product name as <strong>, /b/{slug} as a link to that path, a status pill (className=\"pill pill-live\" when published, \"pill\" otherwise) reading Published or Draft, the bonus count, and the Publish/Unpublish button with className=\"secondary\". Show Buyer Bonus URL and, for WarriorPlus pages, Webhook (IPN) URL each as a label above a read-only monospace input (className=\"copy-field\") with a \"Copy\" button that calls navigator.clipboard.writeText(value) and then shows \"Copied\" for 2 seconds. When there are no pages show <p className=\"empty\">No bridge pages yet.</p>.",
+      "Add import \"./affiliate-ui.css\"; at the top of bridge-page-editor.tsx (after \"use client\"). Create src/app/dashboard/affiliate-ui.css with the styles for every class above, using only the globals.css tokens (var(--ink), var(--muted), var(--line), var(--card), var(--accent), var(--accent-dark), var(--danger)), .7rem radii, .75rem-1rem gaps, a subtle card border (1px solid var(--line)) and white card background. .field-row is a two-column grid. .pill-live uses var(--accent) text on #dcebe2. .copy-field uses ui-monospace. Include the exact text @media (max-width: 720px) with .field-row as one column, and make the bonus grid repeat(auto-fill,minmax(12rem,1fr)).",
+      "Restyle src/app/dashboard/affiliate-sales.tsx without changing its query, its refund logic or any text it shows now: put the summary in <p className=\"sales-summary\"> with the sale and refund counts in <strong>, wrap the table in <div className=\"table-wrap\"> (horizontal scroll inside it only), give the table className=\"sales-table\", show the Event cell as a pill (className=\"pill\", plus \" pill-live\" for sales that are not refunded), and show the sale ID in a <code>. Add the .sales-summary, .table-wrap, .sales-table (full width, left-aligned cells, .6rem padding, row borders with var(--line), muted uppercase small header) styles to affiliate-ui.css.",
+      "Write tests/affiliate-ui.test.mjs: read both components and the CSS with readFileSync and assert the class names, the copy button, the CSS import, the media query and that neither component has an inline style attribute."
+    ],
+    "source_file_bytes": {
+      "src/app/dashboard/affiliate-sales.tsx": 1722,
+      "src/app/dashboard/bridge-page-editor.tsx": 6295,
+      "src/app/globals.css": 5355
+    },
+    "source_manifest_digest": "sha256:276b089c83ac186f70c8b93265bd62ad9b40e42c88707735b2506a66e955f2b5",
+    "target_commit": "e119abb88b9631c115709478d57c8a497d6c7ff5"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "APPROVED",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-affiliate-dashboard-ui, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/app/dashboard/bridge-page-editor.tsx contains \\\"import \\\\\\\"./affiliate-ui.css\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"import \\\"./affiliate-ui.css\\\"\"));\n});\n\ntest(\"2. src/app/dashboard/bridge-page-editor.tsx contains \\\"className=\\\\\\\"form\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"className=\\\"form\\\"\"));\n});\n\ntest(\"3. src/app/dashboard/bridge-page-editor.tsx contains \\\"className=\\\\\\\"field-row\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"className=\\\"field-row\\\"\"));\n});\n\ntest(\"4. src/app/dashboard/bridge-page-editor.tsx contains \\\"className=\\\\\\\"bonus-option\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"className=\\\"bonus-option\\\"\"));\n});\n\ntest(\"5. src/app/dashboard/bridge-page-editor.tsx contains \\\"className=\\\\\\\"page-card\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"className=\\\"page-card\\\"\"));\n});\n\ntest(\"6. src/app/dashboard/bridge-page-editor.tsx contains \\\"className=\\\\\\\"copy-field\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"className=\\\"copy-field\\\"\"));\n});\n\ntest(\"7. src/app/dashboard/bridge-page-editor.tsx contains \\\"navigator.clipboard.writeText(\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"navigator.clipboard.writeText(\"));\n});\n\ntest(\"8. src/app/dashboard/bridge-page-editor.tsx contains \\\"Buyer Bonus URL\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"Buyer Bonus URL\"));\n});\n\ntest(\"9. src/app/dashboard/bridge-page-editor.tsx contains \\\"Webhook (IPN) URL\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"Webhook (IPN) URL\"));\n});\n\ntest(\"10. src/app/dashboard/bridge-page-editor.tsx contains \\\"validateBridgePage(\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"validateBridgePage(\"));\n});\n\ntest(\"11. src/app/dashboard/affiliate-sales.tsx contains \\\"className=\\\\\\\"sales-table\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"className=\\\"sales-table\\\"\"));\n});\n\ntest(\"12. src/app/dashboard/affiliate-sales.tsx contains \\\"className=\\\\\\\"table-wrap\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"className=\\\"table-wrap\\\"\"));\n});\n\ntest(\"13. src/app/dashboard/affiliate-sales.tsx contains \\\"Sale (refunded)\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"Sale (refunded)\"));\n});\n\ntest(\"14. src/app/dashboard/affiliate-ui.css contains \\\"@media (max-width: 720px)\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-ui.css\").includes(\"@media (max-width: 720px)\"));\n});\n\ntest(\"15. src/app/dashboard/affiliate-ui.css contains \\\"var(--accent)\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-ui.css\").includes(\"var(--accent)\"));\n});\n\ntest(\"16. src/app/dashboard/affiliate-ui.css contains \\\".page-card\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-ui.css\").includes(\".page-card\"));\n});\n\ntest(\"17. src/app/dashboard/affiliate-ui.css contains \\\".sales-table\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-ui.css\").includes(\".sales-table\"));\n});\n\ntest(\"18. src/app/dashboard/bridge-page-editor.tsx contains \\\"className=\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"className=\"));\n});\n\ntest(\"19. src/app/dashboard/bridge-page-editor.tsx does not contain \\\"style={{\\\"\", async () => {\n  assert.equal(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"style={{\"), false);\n});\n\ntest(\"20. src/app/dashboard/affiliate-sales.tsx contains \\\"className=\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"className=\"));\n});\n\ntest(\"21. src/app/dashboard/affiliate-sales.tsx does not contain \\\"style={{\\\"\", async () => {\n  assert.equal(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"style={{\"), false);\n});\n\ntest(\"22. src/app/globals.css matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/app/globals.css\", import.meta.url))).digest('hex'), \"dce28502edcabaf7a2772a90f3a0b1a44db0893ef0e519d1ac8ba4f6184453ef\");\n});\n",
+        "path": "tests/factory-acceptance/affiliate-dashboard-ui.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "src/app/dashboard/bridge-page-editor.tsx",
+      "src/app/dashboard/affiliate-sales.tsx",
+      "src/app/dashboard/affiliate-ui.css",
+      "tests/affiliate-ui.test.mjs",
+      "src/app/globals.css"
+    ],
+    "builder_test_path": "tests/affiliate-ui.test.mjs",
+    "constraints": [
+      "No schema migrations",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "large",
+    "intake_id": "affiliate-dashboard-ui",
+    "model": "gpt-6.1-terra",
+    "objective": "Make the owner's bridge page editor and sales list look professional and easy to use, following the Bonus Library UI design standard, with no change in what they do.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_paths": [
+      "src/app/globals.css"
+    ],
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/bridge-page-editor-v3-part1.acceptance.test.mjs",
+      "tests/factory-acceptance/affiliate-sales-list.acceptance.test.mjs"
+    ],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Restyle src/app/dashboard/bridge-page-editor.tsx without changing behaviour: keep every Supabase call, validation, save, publish and existing visible label (including \"Buyer Bonus URL\" and \"Webhook (IPN) URL\") exactly as they work now; change only markup, class names and the copy buttons described here. Use anchored edits.",
+      "Create form: wrap it in a section with className=\"affiliate-panel\", an <h3>New bridge page</h3> and one muted sentence (className=\"panel-note\"): \"Create a page for a product you promote, choose its bonuses, then publish it.\" The <form> uses className=\"form\". Each field is a label above its control (className=\"field\" wrapping a <span> label text and the control). Product name and Page name share a two-column row (className=\"field-row\"); Network and Affiliate link share another; Headline and Text are full width; Text is a 6-row textarea.",
+      "Bonuses: a <fieldset className=\"bonus-picker\"> with <legend>Bonuses to include</legend>; each bonus is a selectable tile (className=\"bonus-option\") containing the checkbox and title, in a responsive grid; when there are no items show <p className=\"empty\">Add bonuses to your library first.</p>. Validation messages are a list with className=\"error\". The submit button reads \"Create page\".",
+      "Existing pages: show each page as a card (className=\"page-card\") with the product name as <strong>, /b/{slug} as a link to that path, a status pill (className=\"pill pill-live\" when published, \"pill\" otherwise) reading Published or Draft, the bonus count, and the Publish/Unpublish button with className=\"secondary\". Show Buyer Bonus URL and, for WarriorPlus pages, Webhook (IPN) URL each as a label above a read-only monospace input (className=\"copy-field\") with a \"Copy\" button that calls navigator.clipboard.writeText(value) and then shows \"Copied\" for 2 seconds. When there are no pages show <p className=\"empty\">No bridge pages yet.</p>.",
+      "Add import \"./affiliate-ui.css\"; at the top of bridge-page-editor.tsx (after \"use client\"). Create src/app/dashboard/affiliate-ui.css with the styles for every class above, using only the globals.css tokens (var(--ink), var(--muted), var(--line), var(--card), var(--accent), var(--accent-dark), var(--danger)), .7rem radii, .75rem-1rem gaps, a subtle card border (1px solid var(--line)) and white card background. .field-row is a two-column grid. .pill-live uses var(--accent) text on #dcebe2. .copy-field uses ui-monospace. Include the exact text @media (max-width: 720px) with .field-row as one column, and make the bonus grid repeat(auto-fill,minmax(12rem,1fr)).",
+      "Restyle src/app/dashboard/affiliate-sales.tsx without changing its query, its refund logic or any text it shows now: put the summary in <p className=\"sales-summary\"> with the sale and refund counts in <strong>, wrap the table in <div className=\"table-wrap\"> (horizontal scroll inside it only), give the table className=\"sales-table\", show the Event cell as a pill (className=\"pill\", plus \" pill-live\" for sales that are not refunded), and show the sale ID in a <code>. Add the .sales-summary, .table-wrap, .sales-table (full width, left-aligned cells, .6rem padding, row borders with var(--line), muted uppercase small header) styles to affiliate-ui.css.",
+      "Write tests/affiliate-ui.test.mjs: read both components and the CSS with readFileSync and assert the class names, the copy button, the CSS import, the media query and that neither component has an inline style attribute.",
+      "Reference only, shown so the code can match them; do not change: src/app/globals.css.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Use the existing design system in src/app/globals.css: colours only through its tokens (var(--ink), --muted, --paper, --card, --line, --accent, --accent-dark, --danger); no other hard-coded colours.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Forms use className=\"form\": every input, select and textarea has a visible label above it, full width; helper text in <small>; status text in className=\"form-message\"; errors in className=\"error\". Never use placeholder text instead of a label.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): One primary button per form (the default button style); other actions use className=\"secondary\".",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Group each feature in its own section with an <h2> heading and one short muted sentence saying what it is for; lists use className=\"draft-list\" rows; empty states use className=\"empty\" with a helpful sentence.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): No inline style attributes. New styles go in a .css file in allowed_paths, imported by the component, using the tokens above; spacing and radii match globals.css (.7rem radius, .7rem-1rem gaps).",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Responsive: one column under 720px wide and no horizontal scrolling at 360px.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Read-only values the owner copies (URLs, tokens) are shown in a monospace read-only field with a Copy button.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Professional copy: sentence-case labels, plain words, no developer jargon or raw identifiers shown to users.",
+      "Write regression tests in tests/affiliate-ui.test.mjs; the Factory-owned tests in tests/factory-acceptance/affiliate-dashboard-ui.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {
+      "src/app/dashboard/affiliate-sales.tsx": 1722,
+      "src/app/dashboard/bridge-page-editor.tsx": 6295,
+      "src/app/globals.css": 5355
+    },
+    "source_manifest_digest": "sha256:276b089c83ac186f70c8b93265bd62ad9b40e42c88707735b2506a66e955f2b5",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "e119abb88b9631c115709478d57c8a497d6c7ff5",
+    "task_id": "bonus-library-affiliate-dashboard-ui"
+  }
+}
