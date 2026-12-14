@@ -941,3 +941,8 @@ contract requirements; the independent reviewer reviews against the same
 contract and must reject UI that misses one; the generated acceptance test
 checks that each changed UI file uses `className=` and has no `style={{`.
 Changing a rule changes the version and every later contract digest.
+
+Generated tasks also run every existing `tests/*.test.mjs` in the sandbox
+(what the repository's CI runs), so a change that breaks another test is
+repaired or stopped before it can reach a pull request. (Found when the first
+UI redesign passed its own tests but broke four existing ones in CI.)

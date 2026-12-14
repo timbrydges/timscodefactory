@@ -26,13 +26,17 @@ from .workload_identity_response import RenewableCredentialBinding
 RESPONSE_LIMIT = 1024 * 1024
 
 
-def bonus_repository_checks(builder_test, acceptance_tests):
+def bonus_repository_checks(builder_test, acceptance_tests, *, full_suite=False):
+    # full_suite also runs every existing tests/*.test.mjs (what the repository's CI runs),
+    # so a change that breaks another test cannot pass the sandbox and reach a pull request.
+    tests = (('tests/*.test.mjs',) if full_suite else ()) + (
+        () if full_suite and builder_test.count('/') == 1 else (builder_test,))
     return ('sh', '-c',
         'ln -s /deps/node_modules node_modules'
         ' && NEXT_TELEMETRY_DISABLED=1 ./node_modules/.bin/next typegen'
         ' && ./node_modules/.bin/tsc --noEmit'
         ' && ./node_modules/.bin/eslint'
-        ' && node --experimental-strip-types --test ' + ' '.join((builder_test, *acceptance_tests)))
+        ' && node --experimental-strip-types --test ' + ' '.join((*tests, *acceptance_tests)))
 
 
 BONUS_REPOSITORY_CHECKS = bonus_repository_checks('tests/library-pagination.test.mjs',
@@ -224,7 +228,7 @@ def _intake_profile(spec, pins):
     # Reference-only files are shown to the builder but are not changes it must deliver.
     references = set(spec.get('reference_paths', []))
     required = tuple(p for p in spec['allowed_paths'] if p not in references)
-    return required, bonus_repository_checks(builder_test, acceptance)
+    return required, bonus_repository_checks(builder_test, acceptance, full_suite=True)
 
 
 GOOGLE_CREDENTIAL_SOURCE = 'env:FACTORY_GOOGLE_API_KEY'

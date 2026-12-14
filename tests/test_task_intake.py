@@ -179,7 +179,8 @@ class IntakeCompositionTests(unittest.TestCase):
             compose_bonus_host('unused', **options)
             args = host.call_args.kwargs
         command = args['delivery']['test_command'][2]
-        self.assertIn('--test tests/reading-time.test.mjs tests/factory-acceptance/reading-time.acceptance.test.mjs',
+        # The whole existing suite (which includes the builder's test) plus the Factory-owned tests.
+        self.assertIn('--test tests/*.test.mjs tests/factory-acceptance/reading-time.acceptance.test.mjs',
                       command)
         self.assertEqual(args['delivery']['required_changed_paths'], sorted(IDEA['allowed_paths']))
         no_reviewer = {k: v for k, v in pins.items() if not k.startswith(('reviewer_m', 'reviewer_c', 'qa_'))}
@@ -331,3 +332,18 @@ class UiStandardTests(unittest.TestCase):
             run = subprocess.run(['node', '--experimental-strip-types', '--test', str(test)],
                                  capture_output=True, text=True, cwd=root)
             self.assertEqual(run.returncode, 0, run.stdout[-2000:])
+
+
+class FullSuiteTests(unittest.TestCase):
+    def test_generated_tasks_run_every_existing_repository_test(self):
+        from factory_runtime.development_composition import _intake_profile, bonus_repository_checks
+        task = task_intake.draft(copy.deepcopy(IDEA))['task']
+        _, command = _intake_profile(task, {'reviewer_model_id': task['reviewer_model'], 'qa_model_id': task['qa_model']})
+        run = command[2].split(' --test ', 1)[1].split()
+        self.assertEqual(run[0], 'tests/*.test.mjs')  # Covers the builder's own top-level test too.
+        self.assertNotIn(IDEA['builder_test'], run)
+        self.assertIn(task['acceptance_tests'][0]['path'], run)
+        nested = bonus_repository_checks('tests/unit/x.test.mjs', (), full_suite=True)[2]
+        self.assertTrue(nested.endswith('--test tests/*.test.mjs tests/unit/x.test.mjs'))
+        # Fixed historical profiles are unchanged.
+        self.assertTrue(bonus_repository_checks('tests/a.test.mjs', ('b',))[2].endswith('--test tests/a.test.mjs b'))
