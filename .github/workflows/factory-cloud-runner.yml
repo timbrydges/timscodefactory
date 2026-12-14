@@ -8,6 +8,7 @@ on:
     paths:
       - "factory/projects/**"
       - "factory/runner/**"
+      - "factory/intake/features/**"  # A merged feature is drafted at once (drafting spends nothing).
   schedule:
     - cron: "17 */3 * * *"  # Every 3 hours; without eligible tasks it only checks and drafts (~1 min).
   workflow_dispatch:
