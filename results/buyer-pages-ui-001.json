@@ -1,0 +1,41 @@
+{
+  "attempt_id": "buyer-pages-ui-001",
+  "factory_commit": "9fac3adb77c19b706421cc5b675292eebb76ee11",
+  "outcome": {
+    "entry_id": "buyer-pages-ui-001",
+    "result": {
+      "artifact_digest": "sha256:49e4680a82a9a3d211fbafd6bbd13c4846d25d2809174fce38ae233ed999260e",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:2cdcec8535837db0d4f2f9b86ac2827b55d7bc0075acac340a0a9dfdf901a60e",
+      "review_input_digest": "sha256:ec861d8dc0ab5cb5e847837aae6d41a63b1ef22336d7eef5803a24d51be7d091",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:27bc4142a33360623ba655fcd8d2dd5c873ca5afac0bd127bf20357b62ff0fd9"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.02110500",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Restyle bridge and claim pages with shared responsive buyer-page CSS and add regression coverage, preserving data access and delivery behavior."
+    },
+    "qa": {
+      "cost_usd": "0.01534800",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.06632000",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.10277300",
+  "uncertain_max_usd": "0"
+}
