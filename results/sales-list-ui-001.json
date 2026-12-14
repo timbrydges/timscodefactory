@@ -1,0 +1,41 @@
+{
+  "attempt_id": "sales-list-ui-001",
+  "factory_commit": "43c4659f5e0f728fc6e606ff829969cf7b58db37",
+  "outcome": {
+    "entry_id": "sales-list-ui-001",
+    "result": {
+      "artifact_digest": "sha256:6f40642c6de1d90b8cd200e8830a52af378b36cd5fae78a8e2275a393195c30f",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:2abbf9e4d197bf52b2991381dd08f3ccc48d08a1405874518e7b0d819fc902b3",
+      "review_input_digest": "sha256:ef4cb6f12e61c9bcaa84ad643be857d5a1d2815a92b76fbe345a480f5eddfd42",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:4aea454bd3e550515f753420ae51588d124e7ffc5179facc3e6792a89fd6f014"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01480200",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Style the existing sales list with responsive table and event pills, and update and add regression tests."
+    },
+    "qa": {
+      "cost_usd": "0.01364700",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.05471200",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.08316100",
+  "uncertain_max_usd": "0"
+}
