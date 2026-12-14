@@ -1,0 +1,97 @@
+{
+  "feature_id": "affiliate-ui",
+  "repository": "timbrydges/bonus-library",
+  "ideas": [
+    {
+      "idea_id": "affiliate-dashboard-ui",
+      "objective": "Make the owner's bridge page editor and sales list look professional and easy to use, following the Bonus Library UI design standard, with no change in what they do.",
+      "requirements": [
+        "Restyle src/app/dashboard/bridge-page-editor.tsx without changing behaviour: keep every Supabase call, validation, save, publish and existing visible label (including \"Buyer Bonus URL\" and \"Webhook (IPN) URL\") exactly as they work now; change only markup, class names and the copy buttons described here. Use anchored edits.",
+        "Create form: wrap it in a section with className=\"affiliate-panel\", an <h3>New bridge page</h3> and one muted sentence (className=\"panel-note\"): \"Create a page for a product you promote, choose its bonuses, then publish it.\" The <form> uses className=\"form\". Each field is a label above its control (className=\"field\" wrapping a <span> label text and the control). Product name and Page name share a two-column row (className=\"field-row\"); Network and Affiliate link share another; Headline and Text are full width; Text is a 6-row textarea.",
+        "Bonuses: a <fieldset className=\"bonus-picker\"> with <legend>Bonuses to include</legend>; each bonus is a selectable tile (className=\"bonus-option\") containing the checkbox and title, in a responsive grid; when there are no items show <p className=\"empty\">Add bonuses to your library first.</p>. Validation messages are a list with className=\"error\". The submit button reads \"Create page\".",
+        "Existing pages: show each page as a card (className=\"page-card\") with the product name as <strong>, /b/{slug} as a link to that path, a status pill (className=\"pill pill-live\" when published, \"pill\" otherwise) reading Published or Draft, the bonus count, and the Publish/Unpublish button with className=\"secondary\". Show Buyer Bonus URL and, for WarriorPlus pages, Webhook (IPN) URL each as a label above a read-only monospace input (className=\"copy-field\") with a \"Copy\" button that calls navigator.clipboard.writeText(value) and then shows \"Copied\" for 2 seconds. When there are no pages show <p className=\"empty\">No bridge pages yet.</p>.",
+        "Add import \"./affiliate-ui.css\"; at the top of bridge-page-editor.tsx (after \"use client\"). Create src/app/dashboard/affiliate-ui.css with the styles for every class above, using only the globals.css tokens (var(--ink), var(--muted), var(--line), var(--card), var(--accent), var(--accent-dark), var(--danger)), .7rem radii, .75rem-1rem gaps, a subtle card border (1px solid var(--line)) and white card background. .field-row is a two-column grid. .pill-live uses var(--accent) text on #dcebe2. .copy-field uses ui-monospace. Include the exact text @media (max-width: 720px) with .field-row as one column, and make the bonus grid repeat(auto-fill,minmax(12rem,1fr)).",
+        "Restyle src/app/dashboard/affiliate-sales.tsx without changing its query, its refund logic or any text it shows now: put the summary in <p className=\"sales-summary\"> with the sale and refund counts in <strong>, wrap the table in <div className=\"table-wrap\"> (horizontal scroll inside it only), give the table className=\"sales-table\", show the Event cell as a pill (className=\"pill\", plus \" pill-live\" for sales that are not refunded), and show the sale ID in a <code>. Add the .sales-summary, .table-wrap, .sales-table (full width, left-aligned cells, .6rem padding, row borders with var(--line), muted uppercase small header) styles to affiliate-ui.css.",
+        "Write tests/affiliate-ui.test.mjs: read both components and the CSS with readFileSync and assert the class names, the copy button, the CSS import, the media query and that neither component has an inline style attribute."
+      ],
+      "allowed_paths": [
+        "src/app/dashboard/bridge-page-editor.tsx",
+        "src/app/dashboard/affiliate-sales.tsx",
+        "src/app/dashboard/affiliate-ui.css",
+        "tests/affiliate-ui.test.mjs"
+      ],
+      "builder_test": "tests/affiliate-ui.test.mjs",
+      "model": "gpt-6.1-terra",
+      "reference_paths": [
+        "src/app/globals.css"
+      ],
+      "regression_acceptance_tests": [
+        "tests/factory-acceptance/bridge-page-editor-v3-part1.acceptance.test.mjs",
+        "tests/factory-acceptance/affiliate-sales-list.acceptance.test.mjs"
+      ],
+      "acceptance": [
+        {"type": "source_contains", "path": "src/app/dashboard/bridge-page-editor.tsx", "text": "import \"./affiliate-ui.css\""},
+        {"type": "source_contains", "path": "src/app/dashboard/bridge-page-editor.tsx", "text": "className=\"form\""},
+        {"type": "source_contains", "path": "src/app/dashboard/bridge-page-editor.tsx", "text": "className=\"field-row\""},
+        {"type": "source_contains", "path": "src/app/dashboard/bridge-page-editor.tsx", "text": "className=\"bonus-option\""},
+        {"type": "source_contains", "path": "src/app/dashboard/bridge-page-editor.tsx", "text": "className=\"page-card\""},
+        {"type": "source_contains", "path": "src/app/dashboard/bridge-page-editor.tsx", "text": "className=\"copy-field\""},
+        {"type": "source_contains", "path": "src/app/dashboard/bridge-page-editor.tsx", "text": "navigator.clipboard.writeText("},
+        {"type": "source_contains", "path": "src/app/dashboard/bridge-page-editor.tsx", "text": "Buyer Bonus URL"},
+        {"type": "source_contains", "path": "src/app/dashboard/bridge-page-editor.tsx", "text": "Webhook (IPN) URL"},
+        {"type": "source_contains", "path": "src/app/dashboard/bridge-page-editor.tsx", "text": "validateBridgePage("},
+        {"type": "source_contains", "path": "src/app/dashboard/affiliate-sales.tsx", "text": "className=\"sales-table\""},
+        {"type": "source_contains", "path": "src/app/dashboard/affiliate-sales.tsx", "text": "className=\"table-wrap\""},
+        {"type": "source_contains", "path": "src/app/dashboard/affiliate-sales.tsx", "text": "Sale (refunded)"},
+        {"type": "source_contains", "path": "src/app/dashboard/affiliate-ui.css", "text": "@media (max-width: 720px)"},
+        {"type": "source_contains", "path": "src/app/dashboard/affiliate-ui.css", "text": "var(--accent)"},
+        {"type": "source_contains", "path": "src/app/dashboard/affiliate-ui.css", "text": ".page-card"},
+        {"type": "source_contains", "path": "src/app/dashboard/affiliate-ui.css", "text": ".sales-table"}
+      ]
+    },
+    {
+      "idea_id": "buyer-pages-ui",
+      "objective": "Make the public bridge page and the buyer's bonus claim page look like a polished, trustworthy sales page, following the Bonus Library UI design standard, with no change in what they do.",
+      "requirements": [
+        "Restyle src/app/b/[slug]/page.tsx and src/app/claim/[token]/page.tsx without changing behaviour: keep every data call, signed URL, notFound(), metadata, export and existing visible text; change only markup and class names. Remove every inline style attribute. Use anchored edits.",
+        "Add import \"@/app/buyer-pages.css\"; to both pages. Each page renders <main className=\"buyer-page\"> containing a hero card (<section className=\"buyer-hero\">) and then the bonuses section.",
+        "Bridge page hero: a small uppercase eyebrow (className=\"eyebrow\") reading \"Exclusive bonus offer\", the <h1> headline (or product name), the body paragraphs (className=\"buyer-copy\", keeping pre-line wrapping in CSS), and the affiliate link as a large call-to-action button (className=\"cta\") reading \"Get {product name} now\" with the same rel and target as now, followed by a muted note (className=\"buyer-note\"): \"Buy through this link and your bonuses are delivered automatically.\"",
+        "Bonuses section (both pages): <section className=\"buyer-bonuses\"> with the existing heading, then <div className=\"bonus-grid\"> of <article className=\"bonus-card\">: cover image (className=\"bonus-cover\", width 100%, object-fit contain, light background, fixed 4/3 aspect) when present, otherwise a placeholder div (className=\"bonus-cover bonus-cover-empty\") showing the first letter of the title, then the title as <h3> and the description in muted text.",
+        "Claim page: hero eyebrow \"Purchase confirmed\", the existing <h1> and the existing expiry sentence. Each bonus card ends with the download link as a full-width button (className=\"download\") reading \"Download\", or the existing unavailable text in className=\"buyer-note\".",
+        "Create src/app/buyer-pages.css with every class above, using only the globals.css tokens (var(--ink), var(--muted), var(--line), var(--card), var(--accent), var(--accent-dark)): .buyer-page max-width 60rem centred with 2rem 1rem padding; .buyer-hero is a white card with 1px solid var(--line), 1.25rem radius, generous padding and the same soft shadow as .card in globals.css, centred text; .cta is a large inline-block button (var(--accent) background, white bold text, .7rem radius, 1rem 2rem padding, hover var(--accent-dark), no underline); .bonus-grid is repeat(auto-fill,minmax(15rem,1fr)) with 1.25rem gap; .bonus-card is a white card with a 1px var(--line) border and .9rem radius; .download is a full-width accent button. Include the exact text @media (max-width: 720px) with smaller hero padding and headline size.",
+        "Write tests/buyer-pages-ui.test.mjs: read both pages and the CSS with readFileSync and assert the CSS import, the class names, the CTA rel text, the media query and that neither page has an inline style attribute."
+      ],
+      "allowed_paths": [
+        "src/app/b/[slug]/page.tsx",
+        "src/app/claim/[token]/page.tsx",
+        "src/app/buyer-pages.css",
+        "tests/buyer-pages-ui.test.mjs"
+      ],
+      "builder_test": "tests/buyer-pages-ui.test.mjs",
+      "model": "gpt-6.1-terra",
+      "reference_paths": [
+        "src/app/globals.css"
+      ],
+      "regression_acceptance_tests": [
+        "tests/factory-acceptance/public-bridge-page.acceptance.test.mjs"
+      ],
+      "acceptance": [
+        {"type": "source_contains", "path": "src/app/b/[slug]/page.tsx", "text": "import \"@/app/buyer-pages.css\""},
+        {"type": "source_contains", "path": "src/app/b/[slug]/page.tsx", "text": "className=\"cta\""},
+        {"type": "source_contains", "path": "src/app/b/[slug]/page.tsx", "text": "className=\"bonus-grid\""},
+        {"type": "source_contains", "path": "src/app/b/[slug]/page.tsx", "text": "nofollow sponsored noopener"},
+        {"type": "source_contains", "path": "src/app/b/[slug]/page.tsx", "text": "rpc(\"published_bridge_page\""},
+        {"type": "source_contains", "path": "src/app/claim/[token]/page.tsx", "text": "import \"@/app/buyer-pages.css\""},
+        {"type": "source_contains", "path": "src/app/claim/[token]/page.tsx", "text": "className=\"download\""},
+        {"type": "source_contains", "path": "src/app/claim/[token]/page.tsx", "text": "className=\"bonus-grid\""},
+        {"type": "source_contains", "path": "src/app/claim/[token]/page.tsx", "text": "rpc(\"claim_bridge_page\""},
+        {"type": "source_contains", "path": "src/app/claim/[token]/page.tsx", "text": "no-referrer"},
+        {"type": "source_contains", "path": "src/app/claim/[token]/page.tsx", "text": "/^[a-z0-9]{64}$/"},
+        {"type": "source_excludes", "path": "src/app/claim/[token]/page.tsx", "text": "\"use client\""},
+        {"type": "source_contains", "path": "src/app/buyer-pages.css", "text": "@media (max-width: 720px)"},
+        {"type": "source_contains", "path": "src/app/buyer-pages.css", "text": ".bonus-card"},
+        {"type": "source_contains", "path": "src/app/buyer-pages.css", "text": "var(--accent)"}
+      ]
+    }
+  ]
+}
