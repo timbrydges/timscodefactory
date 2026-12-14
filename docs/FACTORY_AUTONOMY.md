@@ -928,3 +928,16 @@ screenshot and its SHA-256 are recorded in
 This closes the disabled composition deployment subgate. It does not exercise
 the credential lease; the separate read-only credential-stage verification
 above confirms its deployed binding while keeping the broker disabled.
+
+### UI design standard
+
+Every drafted Bonus Library task that changes a page or component
+(`src/app/**/*.tsx` or `src/components/**/*.tsx`, not API routes) carries the
+rules in `src/factory_runtime/ui_standard.py` (`bonus-library-ui-v1`): the
+`globals.css` tokens and shared classes, labelled full-width form fields, one
+primary button, sectioned layout, no inline styles, responsive at 720px and
+360px, copy buttons for URLs, and plain copy. The Builder receives them as
+contract requirements; the independent reviewer reviews against the same
+contract and must reject UI that misses one; the generated acceptance test
+checks that each changed UI file uses `className=` and has no `style={{`.
+Changing a rule changes the version and every later contract digest.

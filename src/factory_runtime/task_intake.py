@@ -15,6 +15,7 @@ import re
 
 from factory_state.scope import canonical
 from .worker import digest
+from . import ui_standard
 
 PENDING, APPROVED = 'PENDING_APPROVAL', 'APPROVED'
 OWNER = 'tim_brydges'
@@ -195,7 +196,8 @@ def draft(idea):
     path = acceptance_path(task_id)
     references = dict(idea.get('reference_files', {}))
     refs = list(idea.get('reference_paths', []))
-    criteria = [*idea['acceptance'], *({'type': 'file_sha256', 'path': path,
+    changed = [p for p in idea['allowed_paths'] if p not in refs]
+    criteria = [*idea['acceptance'], *ui_standard.criteria(changed), *({'type': 'file_sha256', 'path': path,
         'sha256': hashlib.sha256(content.encode('utf-8')).hexdigest()} for path, content in sorted(references.items())),
         # Reference files are shown to the builder and must stay byte-identical.
         *({'type': 'file_sha256', 'path': path, 'sha256': idea['reference_sha256'][path]} for path in refs)]
@@ -212,6 +214,7 @@ def draft(idea):
             *(f"Create {p} with exactly the content given in reference_files[{json.dumps(p)}], byte for byte "
               "(the acceptance test checks its SHA-256)." for p in sorted(references)),
             *([f"Reference only, shown so the code can match them; do not change: {', '.join(refs)}."] if refs else []),
+            *ui_standard.requirements(changed),
             f"Write regression tests in {idea['builder_test']}; the Factory-owned tests in {path} must pass unchanged."],
         'acceptance_tests': [{'path': path, 'content': acceptance_test(task_id, criteria)}],
         'acceptance_tests_note': 'Generated from the approved idea; run unchanged in the sandbox after the repository checks.',

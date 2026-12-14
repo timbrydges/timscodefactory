@@ -282,3 +282,52 @@ class ReferencePathTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class UiStandardTests(unittest.TestCase):
+    """Every task that changes a page or component carries the UI design standard."""
+    PAGE = 'src/app/dashboard/reading-time.tsx'
+
+    def ui_idea(self):
+        return {**copy.deepcopy(IDEA), 'allowed_paths': [*IDEA['allowed_paths'], self.PAGE]}
+
+    def test_ui_task_gets_every_rule_and_the_style_checks(self):
+        from factory_runtime import ui_standard
+        task = task_intake.draft(self.ui_idea())['task']
+        rules = [r for r in task['requirements'] if ui_standard.VERSION in r]
+        self.assertEqual(len(rules), len(ui_standard.RULES))
+        self.assertTrue(all('reviewer rejects' in r for r in rules))
+        test = task['acceptance_tests'][0]['content']
+        self.assertIn(f'{self.PAGE} contains \\"className=\\"', test)
+        self.assertIn(f'{self.PAGE} does not contain \\"style={{{{\\"', test)
+
+    def test_non_ui_tasks_routes_and_references_are_unchanged(self):
+        from factory_runtime import ui_standard
+        plain = task_intake.draft(copy.deepcopy(IDEA))['task']
+        self.assertFalse(any(ui_standard.VERSION in r for r in plain['requirements']))
+        self.assertEqual(ui_standard.ui_paths(['src/app/api/ipn/[network]/[token]/route.ts',
+                                               'src/lib/x.ts', 'src/app/x.css']), [])
+        self.assertEqual(ui_standard.ui_paths(['src/app/b/[slug]/page.tsx', 'src/components/Card.tsx']),
+                         ['src/app/b/[slug]/page.tsx', 'src/components/Card.tsx'])
+        # A page shown only for reference is not changed, so it gets no UI checks.
+        self.assertEqual(ui_standard.criteria([]), [])
+
+    @unittest.skipUnless(node_available(), 'node is required')
+    def test_generated_style_checks_really_run(self):
+        task = task_intake.draft(self.ui_idea())['task']
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path, text in [('src/lib/reading-time.ts', GOOD),
+                               (self.PAGE, 'export function X() { return <p style={{ color: "red" }}>1</p>; }\n')]:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text)
+            test = root / task['acceptance_tests'][0]['path']
+            test.parent.mkdir(parents=True); test.write_text(task['acceptance_tests'][0]['content'])
+            run = subprocess.run(['node', '--experimental-strip-types', '--test', str(test)],
+                                 capture_output=True, text=True, cwd=root)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn('className=', run.stdout)
+            (root / self.PAGE).write_text('export function X() { return <p className="empty">1</p>; }\n')
+            run = subprocess.run(['node', '--experimental-strip-types', '--test', str(test)],
+                                 capture_output=True, text=True, cwd=root)
+            self.assertEqual(run.returncode, 0, run.stdout[-2000:])
