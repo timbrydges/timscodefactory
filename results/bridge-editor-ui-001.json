@@ -1,0 +1,41 @@
+{
+  "attempt_id": "bridge-editor-ui-001",
+  "factory_commit": "43c4659f5e0f728fc6e606ff829969cf7b58db37",
+  "outcome": {
+    "entry_id": "bridge-editor-ui-001",
+    "result": {
+      "artifact_digest": "sha256:e1fe8ad409a42aa1ae37a9b1fbab0220a087ed581397dee864375c8b83158836",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:88627091c0cdc2aee320d031a49bbd886dc5b083ee724171f17d8596391efee1",
+      "review_input_digest": "sha256:3b835a5643307428d27c0b83099f6284e0b37d94b200fce330492672e33da7a6",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:d969c5b8c392699481a0858dd2c39773b3cbed1638043cd94ba90ef50907af3c"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.02743300",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Restyle the bridge editor with responsive panels, page cards and copyable URLs, preserving its save and publish logic; add regression coverage."
+    },
+    "qa": {
+      "cost_usd": "0.01956300",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.08413600",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.13113200",
+  "uncertain_max_usd": "0"
+}
