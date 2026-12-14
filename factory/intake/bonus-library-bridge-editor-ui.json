@@ -1,5 +1,5 @@
 {
-  "approved_by": null,
+  "approved_by": "tim_brydges",
   "contract_digest": "sha256:b5a38f658e46798581df6d5b92a7948be06d5163a782af598e6464582437ae8a",
   "idea": {
     "acceptance": [
@@ -113,7 +113,7 @@
     "target_commit": "e119abb88b9631c115709478d57c8a497d6c7ff5"
   },
   "kind": "factory_task_intake_v1",
-  "status": "PENDING_APPROVAL",
+  "status": "APPROVED",
   "task": {
     "acceptance_tests": [
       {

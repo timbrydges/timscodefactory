@@ -565,7 +565,7 @@ a651ea726cdd1777f0a1cff22b3d96074e0572e5612e79b6bca9cb8cc8ccfc12  factory/intake
 16336a740b81fbf649413d83d87ebe4b56b8d3ac93d5086f7ca0df51ab67ce47  factory/intake/bonus-library-affiliate-schema.json
 8155ca8364c5f842eb215e02d908c7a14d30637bc0c2684644c4478023f50e92  factory/intake/bonus-library-bridge-claim-page.json
 5e5fc6164d6ce7bad45dee8cb79013b7b75dcc23a661e56edaa4cc2869dc3160  factory/intake/bonus-library-bridge-claim-schema.json
-c21fab384e46508a241271a69521365251cde0f3f525023ebd9a1bbba834cae9  factory/intake/bonus-library-bridge-editor-ui.json
+37ba9ee5309381f3dfc745b98176e099911cde6642dfdc11825fcd7bb2ce3f47  factory/intake/bonus-library-bridge-editor-ui.json
 e384d2a1efcfff64830a6aa231a4416f13ef553466da6bdccfefc4cbe6d44ddb  factory/intake/bonus-library-bridge-page-editor-v2.json
 ebbc9b01a988c56252c81e90adef75c16bedaaef9b3c729e07903602c4707f8b  factory/intake/bonus-library-bridge-page-editor-v3-part1.json
 7d6bf8a281bd945b47c66bb0da4353966e358f39704f66c0a041a20bd3d83a85  factory/intake/bonus-library-bridge-page-editor-v3.json
@@ -645,6 +645,8 @@ ee328b84b5958ca7b311cc241a83cde4251eda53eeb89d8821fae5ff7f2ef02f  factory/projec
 bea2c2c21954cc39bfe59c0a56e5b90c0d17b7359e922fb9fcfdff69f6490003  factory/projects/bonus-library-bridge-claim-page/task.json
 5e5fc6164d6ce7bad45dee8cb79013b7b75dcc23a661e56edaa4cc2869dc3160  factory/projects/bonus-library-bridge-claim-schema/intake.json
 54c4344f02be7daa5ce738227eeebf21b4c0445150e6f42ea4ae4c4460f68431  factory/projects/bonus-library-bridge-claim-schema/task.json
+37ba9ee5309381f3dfc745b98176e099911cde6642dfdc11825fcd7bb2ce3f47  factory/projects/bonus-library-bridge-editor-ui/intake.json
+b8454d68b502abe9f57d911d30e093d67302884401aec2acad329c40f81ce53f  factory/projects/bonus-library-bridge-editor-ui/task.json
 d0fb09ad56df264d0da8edb6524d67c3a86c0a44edfe50224d9289a8eacf5bbb  factory/projects/bonus-library-bridge-page-editor/intake.json
 6acc7e2278eca726c51715ac52c162a4cfcb0f4018f9e6ef542e415f7607cebd  factory/projects/bonus-library-bridge-page-editor/task.json
 e384d2a1efcfff64830a6aa231a4416f13ef553466da6bdccfefc4cbe6d44ddb  factory/projects/bonus-library-bridge-page-editor-v2/intake.json
