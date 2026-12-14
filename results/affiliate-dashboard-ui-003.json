@@ -1,0 +1,56 @@
+{
+  "attempt_id": "affiliate-dashboard-ui-003",
+  "factory_commit": "9fac3adb77c19b706421cc5b675292eebb76ee11",
+  "outcome": {
+    "entry_id": "affiliate-dashboard-ui-003",
+    "result": {
+      "artifact_digest": "sha256:ca79f12e40d0451886f27f28a34e71dfaf92ef768c47d33b9adfe13928093413",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:b5580dedb0acacd791ad274a41f1aba0eae75e83cfe492b96836ac00da868445",
+      "review_input_digest": "sha256:b226880346c1d946593d6073d574533479a3ca650ead3ffb566d11856ec7f596",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:4e5b18a83fcfee6263d0dabcdb7f7a7dcc2a578355934c8523eea518c9a7778e"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "repair-tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "stages": {
+    "builder": {
+      "cost_usd": "0.02664000",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Restyle the bridge editor and sales list, add copy controls and responsive shared styles, and add UI regression checks."
+    },
+    "repair_builder": {
+      "cost_usd": "0.03052700",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Restyle the bridge editor and sales list, add copy controls and responsive shared styles, and add UI regression checks."
+    },
+    "repair_qa": {
+      "cost_usd": "0.01832400",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "repair_reviewer": {
+      "cost_usd": "0.07747600",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.08340800",
+      "findings": [
+        "src/app/dashboard/affiliate-ui.css: the requirement says `.pill-live` uses var(--accent) text on #dcebe2. The candidate uses `background: var(--paper)` instead, which is the same background as the plain `.pill`. Without the specified #dcebe2 background, published pages and live sales are distinguished from drafts and refunded sales only by text colour. Nothing supplied shows that var(--paper) equals #dcebe2, so the specified colour is not met. Set `.pill-live` to the specified background."
+      ],
+      "state": "COMPLETED",
+      "verdict": "REJECT"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.23637500",
+  "uncertain_max_usd": "0"
+}

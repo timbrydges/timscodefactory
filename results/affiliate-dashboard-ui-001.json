@@ -1,0 +1,24 @@
+{
+  "attempt_id": "affiliate-dashboard-ui-001",
+  "factory_commit": "9fac3adb77c19b706421cc5b675292eebb76ee11",
+  "outcome": {
+    "entry_id": "affiliate-dashboard-ui-001",
+    "result": {
+      "authoritative": false,
+      "decision_type": "escalate",
+      "release_authorized": false,
+      "status": "NEEDS_INPUT"
+    },
+    "status": "STOPPED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00944500",
+      "decision_type": "escalate",
+      "state": "COMPLETED",
+      "summary": "The specification simultaneously requires the live pill background to be the hard-coded color #dcebe2 and prohibits all hard-coded colors in new styles. These requirements cannot both be satisfied; clarification is needed before proposing an implementation."
+    }
+  },
+  "total_cost_usd": "0.00944500",
+  "uncertain_max_usd": "0"
+}
