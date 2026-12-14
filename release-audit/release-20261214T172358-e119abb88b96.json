@@ -1,0 +1,91 @@
+{
+  "approval_phrase_matched": true,
+  "branch": "main",
+  "budget_record": {
+    "app_commit": "14fa13a63f353163d1f4cd82426165b5df4ed2ec",
+    "app_dispatch_limit": "40",
+    "app_enabled": true,
+    "app_expires_at": "1796324410",
+    "app_version": "bonus-ai-cover-app-v1",
+    "dispatches": "7",
+    "limit_micro_usd": "2000000",
+    "reserved_micro_usd": "650000"
+  },
+  "dry_run": false,
+  "kind": "bonus_library_release_audit_v1",
+  "migrations": [
+    "supabase/migrations/20261130000000_affiliate_bridge_pages.sql",
+    "supabase/migrations/20261201000000_public_bridge_pages.sql",
+    "supabase/migrations/20261202000000_affiliate_sale_ipn.sql",
+    "supabase/migrations/20261203000000_bridge_claim.sql",
+    "supabase/migrations/20261204000000_claim_link_rotation.sql"
+  ],
+  "previous_audit_digest": null,
+  "previous_release": "14fa13a63f353163d1f4cd82426165b5df4ed2ec",
+  "reviewer_verdicts": [
+    {
+      "attempt": "bridge-page-editor-v3-part1-001",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "affiliate-sales-list-002",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "jvzoo-ipn-001",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "claim-rotation-schema-001",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "bridge-claim-page-001",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "bridge-claim-schema-001",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "warriorplus-ipn-002",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "affiliate-sale-schema-001",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "public-bridge-page-001",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "public-bridge-schema-001",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "bridge-page-editor-v3-002",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "bridge-page-helpers-001",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "affiliate-schema-001",
+      "verdict": "APPROVE"
+    }
+  ],
+  "sha": "e119abb88b9631c115709478d57c8a497d6c7ff5",
+  "status": "RELEASED",
+  "steps": {
+    "activation": "UPSERTED",
+    "budget": "SET",
+    "deploy": {
+      "deployment": "dpl_3sjwrKuZRFtjwST88MgLgrFevL2n",
+      "status": "CREATED",
+      "url": "bonus-library-n80e2kou3-tim-brydges-projects.vercel.app"
+    }
+  },
+  "timestamp": "2026-12-14T17:23:58.689499+00:00"
+}
