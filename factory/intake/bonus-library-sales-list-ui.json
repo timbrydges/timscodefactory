@@ -1,0 +1,158 @@
+{
+  "approved_by": null,
+  "contract_digest": "sha256:6351e2e944642ed0b67153b8af38ee0bca7bb6acafaa46eae5c0dd96ec47e559",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "src/app/dashboard/affiliate-sales.tsx",
+        "text": "import \"./sales-list.css\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-sales.tsx",
+        "text": "className=\"sales-table\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-sales.tsx",
+        "text": "className=\"table-wrap\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-sales.tsx",
+        "text": "Sale (refunded)",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/affiliate-sales.tsx",
+        "text": "from(\"affiliate_sales\")",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/sales-list.css",
+        "text": "@media (max-width: 720px)",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/sales-list.css",
+        "text": ".sales-table",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/sales-list.css",
+        "text": "var(--line)",
+        "type": "source_contains"
+      },
+      {
+        "path": "tests/affiliate-sales-list.test.mjs",
+        "text": ".css",
+        "type": "source_contains"
+      }
+    ],
+    "allowed_paths": [
+      "src/app/dashboard/affiliate-sales.tsx",
+      "src/app/dashboard/sales-list.css",
+      "tests/affiliate-sales-list.test.mjs",
+      "tests/sales-list-ui.test.mjs"
+    ],
+    "builder_test": "tests/sales-list-ui.test.mjs",
+    "idea_id": "sales-list-ui",
+    "input_class": "large",
+    "model": "gpt-6.1-terra",
+    "objective": "Make the owner's affiliate sales list look professional and easy to read, following the Bonus Library UI design standard, with no change in what it shows.",
+    "reference_paths": [
+      "src/app/globals.css"
+    ],
+    "reference_sha256": {
+      "src/app/globals.css": "dce28502edcabaf7a2772a90f3a0b1a44db0893ef0e519d1ac8ba4f6184453ef"
+    },
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/affiliate-sales-list.acceptance.test.mjs"
+    ],
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Restyle src/app/dashboard/affiliate-sales.tsx without changing its query, its refund logic or any text it shows now: put the summary in <p className=\"sales-summary\"> with the sale and refund counts in <strong>, wrap the table in <div className=\"table-wrap\"> (horizontal scroll inside it only), give the table className=\"sales-table\", show the Event cell as a pill (className=\"sales-pill\", plus \" sales-pill-live\" for sales that are not refunded), and show the sale ID in a <code>. Use anchored edits.",
+      "Add import \"./sales-list.css\"; to affiliate-sales.tsx. Create src/app/dashboard/sales-list.css with .sales-summary, .table-wrap (overflow-x auto), .sales-table (full width, collapsed borders, left-aligned cells, .6rem padding, row borders 1px solid var(--line), muted uppercase .75rem header), .sales-pill (inline-block, 999px radius, .15rem .55rem padding, .8rem, var(--muted) text on var(--paper)) and .sales-pill-live (var(--accent-dark) text on color-mix(in srgb, var(--accent) 15%, white)), using only globals.css tokens. Include the exact text @media (max-width: 720px) with smaller cell padding.",
+      "The sandbox runs every existing tests/*.test.mjs. Update tests/affiliate-sales-list.test.mjs only where it depends on markup or imports this redesign changes: its module-loader stub must return {} for any import ending in \".css\", and exact-markup regular expressions become checks of the same behaviour (for example that URL fields are read-only and show the same values). Keep every behaviour it verifies; do not delete or skip tests.",
+      "Write tests/sales-list-ui.test.mjs: read the component and the CSS with readFileSync and assert the class names, the CSS import, the media query and that the component has no inline style attribute."
+    ],
+    "source_file_bytes": {
+      "src/app/dashboard/affiliate-sales.tsx": 1722,
+      "src/app/globals.css": 5355,
+      "tests/affiliate-sales-list.test.mjs": 3757
+    },
+    "source_manifest_digest": "sha256:276b089c83ac186f70c8b93265bd62ad9b40e42c88707735b2506a66e955f2b5",
+    "target_commit": "e119abb88b9631c115709478d57c8a497d6c7ff5"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "PENDING_APPROVAL",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-sales-list-ui, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/app/dashboard/affiliate-sales.tsx contains \\\"import \\\\\\\"./sales-list.css\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"import \\\"./sales-list.css\\\"\"));\n});\n\ntest(\"2. src/app/dashboard/affiliate-sales.tsx contains \\\"className=\\\\\\\"sales-table\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"className=\\\"sales-table\\\"\"));\n});\n\ntest(\"3. src/app/dashboard/affiliate-sales.tsx contains \\\"className=\\\\\\\"table-wrap\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"className=\\\"table-wrap\\\"\"));\n});\n\ntest(\"4. src/app/dashboard/affiliate-sales.tsx contains \\\"Sale (refunded)\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"Sale (refunded)\"));\n});\n\ntest(\"5. src/app/dashboard/affiliate-sales.tsx contains \\\"from(\\\\\\\"affiliate_sales\\\\\\\")\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"from(\\\"affiliate_sales\\\")\"));\n});\n\ntest(\"6. src/app/dashboard/sales-list.css contains \\\"@media (max-width: 720px)\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/sales-list.css\").includes(\"@media (max-width: 720px)\"));\n});\n\ntest(\"7. src/app/dashboard/sales-list.css contains \\\".sales-table\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/sales-list.css\").includes(\".sales-table\"));\n});\n\ntest(\"8. src/app/dashboard/sales-list.css contains \\\"var(--line)\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/sales-list.css\").includes(\"var(--line)\"));\n});\n\ntest(\"9. tests/affiliate-sales-list.test.mjs contains \\\".css\\\"\", async () => {\n  assert.ok(source(\"tests/affiliate-sales-list.test.mjs\").includes(\".css\"));\n});\n\ntest(\"10. src/app/dashboard/affiliate-sales.tsx contains \\\"className=\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"className=\"));\n});\n\ntest(\"11. src/app/dashboard/affiliate-sales.tsx does not contain \\\"style={{\\\"\", async () => {\n  assert.equal(source(\"src/app/dashboard/affiliate-sales.tsx\").includes(\"style={{\"), false);\n});\n\ntest(\"12. src/app/globals.css matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/app/globals.css\", import.meta.url))).digest('hex'), \"dce28502edcabaf7a2772a90f3a0b1a44db0893ef0e519d1ac8ba4f6184453ef\");\n});\n",
+        "path": "tests/factory-acceptance/sales-list-ui.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "src/app/dashboard/affiliate-sales.tsx",
+      "src/app/dashboard/sales-list.css",
+      "tests/affiliate-sales-list.test.mjs",
+      "tests/sales-list-ui.test.mjs",
+      "src/app/globals.css"
+    ],
+    "builder_test_path": "tests/sales-list-ui.test.mjs",
+    "constraints": [
+      "No schema migrations",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "large",
+    "intake_id": "sales-list-ui",
+    "model": "gpt-6.1-terra",
+    "objective": "Make the owner's affiliate sales list look professional and easy to read, following the Bonus Library UI design standard, with no change in what it shows.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_paths": [
+      "src/app/globals.css"
+    ],
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/affiliate-sales-list.acceptance.test.mjs"
+    ],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Restyle src/app/dashboard/affiliate-sales.tsx without changing its query, its refund logic or any text it shows now: put the summary in <p className=\"sales-summary\"> with the sale and refund counts in <strong>, wrap the table in <div className=\"table-wrap\"> (horizontal scroll inside it only), give the table className=\"sales-table\", show the Event cell as a pill (className=\"sales-pill\", plus \" sales-pill-live\" for sales that are not refunded), and show the sale ID in a <code>. Use anchored edits.",
+      "Add import \"./sales-list.css\"; to affiliate-sales.tsx. Create src/app/dashboard/sales-list.css with .sales-summary, .table-wrap (overflow-x auto), .sales-table (full width, collapsed borders, left-aligned cells, .6rem padding, row borders 1px solid var(--line), muted uppercase .75rem header), .sales-pill (inline-block, 999px radius, .15rem .55rem padding, .8rem, var(--muted) text on var(--paper)) and .sales-pill-live (var(--accent-dark) text on color-mix(in srgb, var(--accent) 15%, white)), using only globals.css tokens. Include the exact text @media (max-width: 720px) with smaller cell padding.",
+      "The sandbox runs every existing tests/*.test.mjs. Update tests/affiliate-sales-list.test.mjs only where it depends on markup or imports this redesign changes: its module-loader stub must return {} for any import ending in \".css\", and exact-markup regular expressions become checks of the same behaviour (for example that URL fields are read-only and show the same values). Keep every behaviour it verifies; do not delete or skip tests.",
+      "Write tests/sales-list-ui.test.mjs: read the component and the CSS with readFileSync and assert the class names, the CSS import, the media query and that the component has no inline style attribute.",
+      "Reference only, shown so the code can match them; do not change: src/app/globals.css.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Use the existing design system in src/app/globals.css: colours only through its tokens (var(--ink), --muted, --paper, --card, --line, --accent, --accent-dark, --danger); no other hard-coded colours.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Forms use className=\"form\": every input, select and textarea has a visible label above it, full width; helper text in <small>; status text in className=\"form-message\"; errors in className=\"error\". Never use placeholder text instead of a label.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): One primary button per form (the default button style); other actions use className=\"secondary\".",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Group each feature in its own section with an <h2> heading and one short muted sentence saying what it is for; lists use className=\"draft-list\" rows; empty states use className=\"empty\" with a helpful sentence.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): No inline style attributes. New styles go in a .css file in allowed_paths, imported by the component, using the tokens above; spacing and radii match globals.css (.7rem radius, .7rem-1rem gaps).",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Responsive: one column under 720px wide and no horizontal scrolling at 360px.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Read-only values the owner copies (URLs, tokens) are shown in a monospace read-only field with a Copy button.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Professional copy: sentence-case labels, plain words, no developer jargon or raw identifiers shown to users.",
+      "Write regression tests in tests/sales-list-ui.test.mjs; the Factory-owned tests in tests/factory-acceptance/sales-list-ui.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {
+      "src/app/dashboard/affiliate-sales.tsx": 1722,
+      "src/app/globals.css": 5355,
+      "tests/affiliate-sales-list.test.mjs": 3757
+    },
+    "source_manifest_digest": "sha256:276b089c83ac186f70c8b93265bd62ad9b40e42c88707735b2506a66e955f2b5",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "e119abb88b9631c115709478d57c8a497d6c7ff5",
+    "task_id": "bonus-library-sales-list-ui"
+  }
+}
