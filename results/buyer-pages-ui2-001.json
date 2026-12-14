@@ -1,0 +1,41 @@
+{
+  "attempt_id": "buyer-pages-ui2-001",
+  "factory_commit": "43c4659f5e0f728fc6e606ff829969cf7b58db37",
+  "outcome": {
+    "entry_id": "buyer-pages-ui2-001",
+    "result": {
+      "artifact_digest": "sha256:b42363a6634c6b151bf2c3a7ce5e9ded9fc441f4fdf99384a1021bf703794619",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:8e996c282365f720ea87981e4de362ff0d7068179974b732faa51f4336792d57",
+      "review_input_digest": "sha256:d4689d773ba0fe51e765b2877505efff9f7f3161009d58b3ea57f1522b39939b",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:d02e29278ffadb5815005c1d240d816b5a725ae702e27977f5c2454a9768ee70"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.02393700",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Restyle the bridge and claim pages with shared responsive buyer-page cards while retaining their server-side behavior, and add UI regression coverage."
+    },
+    "qa": {
+      "cost_usd": "0.02348250",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.09988400",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.14730350",
+  "uncertain_max_usd": "0"
+}
