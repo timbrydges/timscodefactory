@@ -1,0 +1,130 @@
+{
+  "approved_by": "tim_brydges",
+  "contract_digest": "sha256:e98aa32dbf7d3ce047210d7aedd06c70105864ae421dbfbd226f0f39102c7dc5",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "src/lib/ipn-body.ts",
+        "text": "[normalized.WP_SALE, normalized.WP_SALE_ID, normalized.WP_TXNID, normalized.WP_TRANSACTION_ID]",
+        "type": "source_contains"
+      },
+      {
+        "path": "tests/ipn-body.test.mjs",
+        "text": "WP_SALE",
+        "type": "source_contains"
+      },
+      {
+        "path": "tests/ipn-body.test.mjs",
+        "text": "IPN_RCPT_TYPE",
+        "type": "source_contains"
+      }
+    ],
+    "allowed_paths": [
+      "src/lib/ipn-body.ts",
+      "tests/ipn-body.test.mjs"
+    ],
+    "builder_test": "tests/ipn-body.test.mjs",
+    "depends_on": [
+      "ipn-intake-tolerant3"
+    ],
+    "idea_id": "ipn-wp-sale-field",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Record real WarriorPlus affiliate sale notifications: the live Send Test (multipart) carries the sale id in WP_SALE, which the endpoint does not read yet, so it answers 400.",
+    "reference_paths": [
+      "src/lib/warriorplus-ipn.ts",
+      "src/app/api/ipn/[network]/[token]/route.ts"
+    ],
+    "reference_sha256": {
+      "src/app/api/ipn/[network]/[token]/route.ts": "6b873f96dad0e68a7870a0ba589fbac522561227ea165ab37361bf1dddd43cc3",
+      "src/lib/warriorplus-ipn.ts": "b7a3c4f3fb7f9fbd7b4891f5a3c9fee76aeca6e6d25000f96cde9c9442d8dbfd"
+    },
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/ipn-intake-tolerant3.acceptance.test.mjs",
+      "tests/factory-acceptance/warriorplus-ipn.acceptance.test.mjs",
+      "tests/factory-acceptance/jvzoo-ipn.acceptance.test.mjs"
+    ],
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Do not change src/lib/warriorplus-ipn.ts, src/lib/jvzoo-ipn.ts, src/app/api/ipn/[network]/[token]/route.ts or any Factory acceptance test.",
+      "In src/lib/ipn-body.ts, normalizeWarriorPlusFields: put normalized.WP_SALE first in the sale-id fallback list, so the line reads exactly const fallback = [normalized.WP_SALE, normalized.WP_SALE_ID, normalized.WP_TXNID, normalized.WP_TRANSACTION_ID] (followed by the existing .find). Change nothing else; use an anchored edit.",
+      "In tests/ipn-body.test.mjs add a test using the field names of a real WarriorPlus affiliate IPN (IPN_ID, IPN_RCPT_TYPE, WP_ACTION=sale, WP_AFFID, WP_ITEM_NAME, WP_OFFER_ID, WP_PAYMENT_STATUS, WP_SALE, WP_SALE_AMOUNT, WP_SALE_TYPE, WP_SECURITYKEY; no WP_SALEID and no buyer email): normalizeWarriorPlusFields sets WP_SALEID to the WP_SALE value, and passing the result to parseWarriorPlusIpn (import from ../src/lib/warriorplus-ipn.ts) gives event \"sale\", that sale id, buyerEmail null and no WP_SECURITYKEY in the payload. Keep every existing test."
+    ],
+    "source_file_bytes": {
+      "src/app/api/ipn/[network]/[token]/route.ts": 2165,
+      "src/lib/ipn-body.ts": 1357,
+      "src/lib/warriorplus-ipn.ts": 835,
+      "tests/ipn-body.test.mjs": 1843
+    },
+    "source_manifest_digest": "sha256:5c4f0a87a4f892530a2b972482064c2b2574cd34ac9e539c5e6ab4119e9f5396",
+    "target_commit": "d3d793671dccc1dc566bbb6c4a0673f7d95f6a88"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "APPROVED",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-ipn-wp-sale-field, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/lib/ipn-body.ts contains \\\"[normalized.WP_SALE, normalized.WP_SALE_ID, normalized.WP_TXNID, normalized.WP_TRANSACTION_ID]\\\"\", async () => {\n  assert.ok(source(\"src/lib/ipn-body.ts\").includes(\"[normalized.WP_SALE, normalized.WP_SALE_ID, normalized.WP_TXNID, normalized.WP_TRANSACTION_ID]\"));\n});\n\ntest(\"2. tests/ipn-body.test.mjs contains \\\"WP_SALE\\\"\", async () => {\n  assert.ok(source(\"tests/ipn-body.test.mjs\").includes(\"WP_SALE\"));\n});\n\ntest(\"3. tests/ipn-body.test.mjs contains \\\"IPN_RCPT_TYPE\\\"\", async () => {\n  assert.ok(source(\"tests/ipn-body.test.mjs\").includes(\"IPN_RCPT_TYPE\"));\n});\n\ntest(\"4. src/lib/warriorplus-ipn.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/lib/warriorplus-ipn.ts\", import.meta.url))).digest('hex'), \"b7a3c4f3fb7f9fbd7b4891f5a3c9fee76aeca6e6d25000f96cde9c9442d8dbfd\");\n});\n\ntest(\"5. src/app/api/ipn/[network]/[token]/route.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/app/api/ipn/[network]/[token]/route.ts\", import.meta.url))).digest('hex'), \"6b873f96dad0e68a7870a0ba589fbac522561227ea165ab37361bf1dddd43cc3\");\n});\n",
+        "path": "tests/factory-acceptance/ipn-wp-sale-field.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "src/lib/ipn-body.ts",
+      "tests/ipn-body.test.mjs",
+      "src/lib/warriorplus-ipn.ts",
+      "src/app/api/ipn/[network]/[token]/route.ts"
+    ],
+    "builder_test_path": "tests/ipn-body.test.mjs",
+    "constraints": [
+      "No schema migrations",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "depends_on": [
+      "ipn-intake-tolerant3"
+    ],
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "ipn-wp-sale-field",
+    "model": "gpt-6.1-terra",
+    "objective": "Record real WarriorPlus affiliate sale notifications: the live Send Test (multipart) carries the sale id in WP_SALE, which the endpoint does not read yet, so it answers 400.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_paths": [
+      "src/lib/warriorplus-ipn.ts",
+      "src/app/api/ipn/[network]/[token]/route.ts"
+    ],
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/ipn-intake-tolerant3.acceptance.test.mjs",
+      "tests/factory-acceptance/warriorplus-ipn.acceptance.test.mjs",
+      "tests/factory-acceptance/jvzoo-ipn.acceptance.test.mjs"
+    ],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Do not change src/lib/warriorplus-ipn.ts, src/lib/jvzoo-ipn.ts, src/app/api/ipn/[network]/[token]/route.ts or any Factory acceptance test.",
+      "In src/lib/ipn-body.ts, normalizeWarriorPlusFields: put normalized.WP_SALE first in the sale-id fallback list, so the line reads exactly const fallback = [normalized.WP_SALE, normalized.WP_SALE_ID, normalized.WP_TXNID, normalized.WP_TRANSACTION_ID] (followed by the existing .find). Change nothing else; use an anchored edit.",
+      "In tests/ipn-body.test.mjs add a test using the field names of a real WarriorPlus affiliate IPN (IPN_ID, IPN_RCPT_TYPE, WP_ACTION=sale, WP_AFFID, WP_ITEM_NAME, WP_OFFER_ID, WP_PAYMENT_STATUS, WP_SALE, WP_SALE_AMOUNT, WP_SALE_TYPE, WP_SECURITYKEY; no WP_SALEID and no buyer email): normalizeWarriorPlusFields sets WP_SALEID to the WP_SALE value, and passing the result to parseWarriorPlusIpn (import from ../src/lib/warriorplus-ipn.ts) gives event \"sale\", that sale id, buyerEmail null and no WP_SECURITYKEY in the payload. Keep every existing test.",
+      "Reference only, shown so the code can match them; do not change: src/lib/warriorplus-ipn.ts, src/app/api/ipn/[network]/[token]/route.ts.",
+      "Write regression tests in tests/ipn-body.test.mjs; the Factory-owned tests in tests/factory-acceptance/ipn-wp-sale-field.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {
+      "src/app/api/ipn/[network]/[token]/route.ts": 2165,
+      "src/lib/ipn-body.ts": 1357,
+      "src/lib/warriorplus-ipn.ts": 835,
+      "tests/ipn-body.test.mjs": 1843
+    },
+    "source_manifest_digest": "sha256:5c4f0a87a4f892530a2b972482064c2b2574cd34ac9e539c5e6ab4119e9f5396",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "d3d793671dccc1dc566bbb6c4a0673f7d95f6a88",
+    "task_id": "bonus-library-ipn-wp-sale-field"
+  }
+}
