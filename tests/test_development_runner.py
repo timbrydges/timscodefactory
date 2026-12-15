@@ -244,6 +244,44 @@ class DevelopmentRepairRoundTests(DevelopmentRunnerTests):
         self.assertEqual(self.tick()['status'], 'REJECTED')
         self.assertNotIn('repair_builder', self.calls)
 
+    def _ambiguous_builder(self):
+        bad = json.loads(json.dumps(self.f.decision))
+        bad['edits'][0]['old_text'] = 'text that is not in the supplied file'
+        async def builder(turn):
+            self.calls.append('builder')
+            return bad
+        self.runner.builder = builder
+
+    def test_non_unique_edit_anchor_gets_one_correction_turn(self):
+        self._ambiguous_builder()
+        self.verdicts = ['APPROVE']
+        result = self.tick()
+        self.assertEqual(result['status'], 'TICK_COMPLETED')
+        self.assertEqual(self.calls, ['builder', 'repair_builder', 'tests', 'reviewer'])
+        finding = self.repair_turns[0]['repair']['review_findings'][0]
+        self.assertIn('Edit 1 for %s' % self.f.path, finding)
+        self.assertIn('matches 0 places', finding)
+        self.assertNotIn(self.f.files[self.f.path][:40], finding)
+        self.assertEqual(self.artifacts[0]['correction']['finding'], finding)
+
+    def test_invalid_correction_stops_for_reconciliation(self):
+        self._ambiguous_builder()
+        self.repair_decision = {'type': 'apply_edits', 'summary': 'x', 'edits': [
+            {'path': self.f.path, 'old_text': 'still not there', 'new_text': 'y'}]}
+        result = self.tick()['result']
+        self.assertEqual((result['status'], result['phase'], result['failure_code']),
+                         ('NEEDS_RECONCILIATION', 'CORRECTION_PROPOSAL_VALIDATION', 'source_match_not_unique'))
+        self.assertEqual(self.calls.count('repair_builder'), 1)
+        self.assertNotIn('tests', self.calls)
+
+    def test_without_repair_rounds_a_non_unique_anchor_still_stops(self):
+        self._ambiguous_builder()
+        self.runner.repair_rounds = 0
+        result = self.tick()['result']
+        self.assertEqual((result['phase'], result['failure_code']),
+                         ('PROPOSAL_VALIDATION', 'source_match_not_unique'))
+        self.assertNotIn('repair_builder', self.calls)
+
     def test_invalid_repair_configuration_rejected(self):
         for kw in ({'repair_rounds': 3}, {'repair_rounds': 1, 'repair_builder': None}, {'repair_rounds': True}):
             with self.subTest(kw=kw), self.assertRaises(StateError):
