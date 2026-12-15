@@ -1,0 +1,147 @@
+{
+  "approved_by": null,
+  "contract_digest": "sha256:e51ff060dad7b6f0e38c8fb4f3c34e40a4935c70b7ee3b2a6ed013b9ba0ef92e",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "src/lib/ipn-body.ts",
+        "text": "export function parseIpnBody(",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/lib/ipn-body.ts",
+        "text": "new URLSearchParams(",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/lib/warriorplus-ipn.ts",
+        "text": "WP_TXNID",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/lib/warriorplus-ipn.ts",
+        "text": "console.",
+        "type": "source_excludes"
+      },
+      {
+        "path": "src/app/api/ipn/[network]/[token]/route.ts",
+        "text": "parseIpnBody(",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/api/ipn/[network]/[token]/route.ts",
+        "text": "\"ipn rejected\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/api/ipn/[network]/[token]/route.ts",
+        "text": "record_affiliate_sale",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/api/ipn/[network]/[token]/route.ts",
+        "text": "console.log",
+        "type": "source_excludes"
+      }
+    ],
+    "allowed_paths": [
+      "src/lib/ipn-body.ts",
+      "src/lib/warriorplus-ipn.ts",
+      "src/app/api/ipn/[network]/[token]/route.ts",
+      "tests/ipn-body.test.mjs"
+    ],
+    "builder_test": "tests/ipn-body.test.mjs",
+    "idea_id": "ipn-intake-tolerant",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Accept real WarriorPlus and JVZoo sale notifications whatever body encoding they use, and log only field names when one is rejected, so the live WarriorPlus test (which returned 400) can pass.",
+    "reference_paths": [
+      "src/lib/jvzoo-ipn.ts"
+    ],
+    "reference_sha256": {
+      "src/lib/jvzoo-ipn.ts": "019d2bef656ba6284e7d46450361b8add6176b87126e0995e2a5343099b324df"
+    },
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/warriorplus-ipn.acceptance.test.mjs",
+      "tests/factory-acceptance/jvzoo-ipn.acceptance.test.mjs"
+    ],
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Create src/lib/ipn-body.ts with export function parseIpnBody(contentType: string, text: string): Record<string, string> | null. When contentType includes \"application/json\" or text (trimmed) starts with \"{\": JSON.parse it (null when invalid or not a plain object) and keep only string, number and boolean values, converted with String(). Otherwise parse text with new URLSearchParams(text) (this covers application/x-www-form-urlencoded). Return null for multipart bodies (contentType includes \"multipart/form-data\") so the caller can fall back to formData.",
+      "In src/lib/warriorplus-ipn.ts make field lookup case-insensitive (WP_SALEID, wp_saleid and WP_SaleId are the same), and take saleId from the first non-empty of WP_SALEID, WP_SALE_ID, WP_TXNID, WP_TRANSACTION_ID. Keep every existing behaviour and limit (200-character sale id, action mapping, 40 payload fields of at most 500 characters, payload keys normalised to upper case and still starting with \"WP_\", never WP_SECURITYKEY). Use anchored edits.",
+      "In src/app/api/ipn/[network]/[token]/route.ts read the body once with await request.text() (keep the 16384 content-length check and also return 413 when the text is longer than 16384), parse it with parseIpnBody(request.headers.get(\"content-type\") ?? \"\", text); only when that returns null and the content type is multipart, build the fields from new Response(text, { headers: { \"content-type\": contentType } }).formData(). When the fields cannot be read or the parser returns null, call console.warn(\"ipn rejected\", JSON.stringify({ network, contentType, fields: Object.keys(fields ?? {}).sort().slice(0, 60) })) and return 400. Never log the token, field values, emails or the payload. Change nothing else.",
+      "Write tests/ipn-body.test.mjs for parseIpnBody (urlencoded, JSON by header, JSON by leading brace, invalid JSON gives null, nested values dropped, multipart gives null) and the new WarriorPlus lookups (lower-case keys, WP_TXNID fallback, security key still excluded). Existing tests/warriorplus-ipn.test.mjs and tests/jvzoo-ipn.test.mjs must still pass unchanged."
+    ],
+    "source_file_bytes": {
+      "src/app/api/ipn/[network]/[token]/route.ts": 1531,
+      "src/lib/jvzoo-ipn.ts": 827,
+      "src/lib/warriorplus-ipn.ts": 835
+    },
+    "source_manifest_digest": "sha256:9a843c867b28bc153249d41a8bd808d3bb015463968f62a77327a455d929aa97",
+    "target_commit": "57d9a0ec61326b6ca21650f004226b64429bfcef"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "PENDING_APPROVAL",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-ipn-intake-tolerant, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/lib/ipn-body.ts contains \\\"export function parseIpnBody(\\\"\", async () => {\n  assert.ok(source(\"src/lib/ipn-body.ts\").includes(\"export function parseIpnBody(\"));\n});\n\ntest(\"2. src/lib/ipn-body.ts contains \\\"new URLSearchParams(\\\"\", async () => {\n  assert.ok(source(\"src/lib/ipn-body.ts\").includes(\"new URLSearchParams(\"));\n});\n\ntest(\"3. src/lib/warriorplus-ipn.ts contains \\\"WP_TXNID\\\"\", async () => {\n  assert.ok(source(\"src/lib/warriorplus-ipn.ts\").includes(\"WP_TXNID\"));\n});\n\ntest(\"4. src/lib/warriorplus-ipn.ts does not contain \\\"console.\\\"\", async () => {\n  assert.equal(source(\"src/lib/warriorplus-ipn.ts\").includes(\"console.\"), false);\n});\n\ntest(\"5. src/app/api/ipn/[network]/[token]/route.ts contains \\\"parseIpnBody(\\\"\", async () => {\n  assert.ok(source(\"src/app/api/ipn/[network]/[token]/route.ts\").includes(\"parseIpnBody(\"));\n});\n\ntest(\"6. src/app/api/ipn/[network]/[token]/route.ts contains \\\"\\\\\\\"ipn rejected\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/api/ipn/[network]/[token]/route.ts\").includes(\"\\\"ipn rejected\\\"\"));\n});\n\ntest(\"7. src/app/api/ipn/[network]/[token]/route.ts contains \\\"record_affiliate_sale\\\"\", async () => {\n  assert.ok(source(\"src/app/api/ipn/[network]/[token]/route.ts\").includes(\"record_affiliate_sale\"));\n});\n\ntest(\"8. src/app/api/ipn/[network]/[token]/route.ts does not contain \\\"console.log\\\"\", async () => {\n  assert.equal(source(\"src/app/api/ipn/[network]/[token]/route.ts\").includes(\"console.log\"), false);\n});\n\ntest(\"9. src/lib/jvzoo-ipn.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/lib/jvzoo-ipn.ts\", import.meta.url))).digest('hex'), \"019d2bef656ba6284e7d46450361b8add6176b87126e0995e2a5343099b324df\");\n});\n",
+        "path": "tests/factory-acceptance/ipn-intake-tolerant.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "src/lib/ipn-body.ts",
+      "src/lib/warriorplus-ipn.ts",
+      "src/app/api/ipn/[network]/[token]/route.ts",
+      "tests/ipn-body.test.mjs",
+      "src/lib/jvzoo-ipn.ts"
+    ],
+    "builder_test_path": "tests/ipn-body.test.mjs",
+    "constraints": [
+      "No schema migrations",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "ipn-intake-tolerant",
+    "model": "gpt-6.1-terra",
+    "objective": "Accept real WarriorPlus and JVZoo sale notifications whatever body encoding they use, and log only field names when one is rejected, so the live WarriorPlus test (which returned 400) can pass.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_paths": [
+      "src/lib/jvzoo-ipn.ts"
+    ],
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/warriorplus-ipn.acceptance.test.mjs",
+      "tests/factory-acceptance/jvzoo-ipn.acceptance.test.mjs"
+    ],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "Create src/lib/ipn-body.ts with export function parseIpnBody(contentType: string, text: string): Record<string, string> | null. When contentType includes \"application/json\" or text (trimmed) starts with \"{\": JSON.parse it (null when invalid or not a plain object) and keep only string, number and boolean values, converted with String(). Otherwise parse text with new URLSearchParams(text) (this covers application/x-www-form-urlencoded). Return null for multipart bodies (contentType includes \"multipart/form-data\") so the caller can fall back to formData.",
+      "In src/lib/warriorplus-ipn.ts make field lookup case-insensitive (WP_SALEID, wp_saleid and WP_SaleId are the same), and take saleId from the first non-empty of WP_SALEID, WP_SALE_ID, WP_TXNID, WP_TRANSACTION_ID. Keep every existing behaviour and limit (200-character sale id, action mapping, 40 payload fields of at most 500 characters, payload keys normalised to upper case and still starting with \"WP_\", never WP_SECURITYKEY). Use anchored edits.",
+      "In src/app/api/ipn/[network]/[token]/route.ts read the body once with await request.text() (keep the 16384 content-length check and also return 413 when the text is longer than 16384), parse it with parseIpnBody(request.headers.get(\"content-type\") ?? \"\", text); only when that returns null and the content type is multipart, build the fields from new Response(text, { headers: { \"content-type\": contentType } }).formData(). When the fields cannot be read or the parser returns null, call console.warn(\"ipn rejected\", JSON.stringify({ network, contentType, fields: Object.keys(fields ?? {}).sort().slice(0, 60) })) and return 400. Never log the token, field values, emails or the payload. Change nothing else.",
+      "Write tests/ipn-body.test.mjs for parseIpnBody (urlencoded, JSON by header, JSON by leading brace, invalid JSON gives null, nested values dropped, multipart gives null) and the new WarriorPlus lookups (lower-case keys, WP_TXNID fallback, security key still excluded). Existing tests/warriorplus-ipn.test.mjs and tests/jvzoo-ipn.test.mjs must still pass unchanged.",
+      "Reference only, shown so the code can match them; do not change: src/lib/jvzoo-ipn.ts.",
+      "Write regression tests in tests/ipn-body.test.mjs; the Factory-owned tests in tests/factory-acceptance/ipn-intake-tolerant.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {
+      "src/app/api/ipn/[network]/[token]/route.ts": 1531,
+      "src/lib/jvzoo-ipn.ts": 827,
+      "src/lib/warriorplus-ipn.ts": 835
+    },
+    "source_manifest_digest": "sha256:9a843c867b28bc153249d41a8bd808d3bb015463968f62a77327a455d929aa97",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "57d9a0ec61326b6ca21650f004226b64429bfcef",
+    "task_id": "bonus-library-ipn-intake-tolerant"
+  }
+}
