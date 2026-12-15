@@ -1,0 +1,37 @@
+{
+  "approval_phrase_matched": true,
+  "branch": "main",
+  "budget_record": {
+    "app_commit": "57d9a0ec61326b6ca21650f004226b64429bfcef",
+    "app_dispatch_limit": "40",
+    "app_enabled": true,
+    "app_expires_at": "1796324410",
+    "app_version": "bonus-ai-cover-app-v1",
+    "dispatches": "7",
+    "limit_micro_usd": "2000000",
+    "reserved_micro_usd": "650000"
+  },
+  "dry_run": false,
+  "kind": "bonus_library_release_audit_v1",
+  "migrations": [],
+  "previous_audit_digest": "sha256:79a6c994fc9e1c99e7e55ff253f79f9c74d845423775eb7df0a4c2ee7e87659a",
+  "previous_release": "57d9a0ec61326b6ca21650f004226b64429bfcef",
+  "reviewer_verdicts": [
+    {
+      "attempt": "ipn-intake-tolerant3-001",
+      "verdict": "APPROVE"
+    }
+  ],
+  "sha": "d3d793671dccc1dc566bbb6c4a0673f7d95f6a88",
+  "status": "RELEASED",
+  "steps": {
+    "activation": "UPSERTED",
+    "budget": "SET",
+    "deploy": {
+      "deployment": "dpl_4Cq1L41yx4TyamBHScS5TmdGFsCz",
+      "status": "CREATED",
+      "url": "bonus-library-14lvxolw0-tim-brydges-projects.vercel.app"
+    }
+  },
+  "timestamp": "2026-12-15T13:36:01.172103+00:00"
+}
