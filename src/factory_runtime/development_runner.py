@@ -19,6 +19,35 @@ from .openai_provider import OpenAIProviderProtocolError, PROVIDER_FAILURE_CODES
 from .diagnostics import FAILURE_MARKERS, failure_excerpt  # noqa: F401 (re-exported)
 
 
+SOURCE_MATCH_ERROR = 'edit requires one exact source match in supplied file'
+
+
+def source_match_finding(decision, files):
+    """Name the first edit whose old text does not match exactly once, or None.
+
+    Mirrors the ordered application in ``validate_decision``; only paths and counts
+    are reported, never file contents.
+    """
+    if type(decision) is not dict or decision.get('type') != 'apply_edits' or type(decision.get('edits')) is not list:
+        return None
+    working = {}
+    for number, edit in enumerate(decision['edits'], 1):
+        if type(edit) is not dict:
+            return None
+        path, old, new = edit.get('path'), edit.get('old_text'), edit.get('new_text')
+        if type(path) is not str or type(old) is not str or type(new) is not str or path not in files:
+            continue
+        current = working.get(path, files[path])
+        count = current.count(old) if old else 0
+        if count != 1:
+            return ('Edit %d for %s was rejected before any check ran: its old_text matches %d places '
+                    'in the file (after the earlier edits to that file), but it must match exactly one. '
+                    'Copy a longer, unique old_text from the supplied file, or combine the edits.'
+                    % (number, path[:200], count))
+        working[path] = current.replace(old, new, 1)
+    return None
+
+
 def superseded_acceptance_tests(spec, existing):
     """Earlier contract-owned acceptance tests that this owner-reviewed contract retires.
 
@@ -153,7 +182,25 @@ class DevelopmentTaskRunner:
             state['phase'] = 'BUILDER'
             decision = json.loads(canonical(await self.builder(protocol.turn)))
             state['phase'] = 'PROPOSAL_VALIDATION'
-            protocol.validate_decision(decision)
+            correction = None
+            try:
+                protocol.validate_decision(decision)
+            except StateError as error:
+                # An edit whose old text matches zero or several places is a fixable slip,
+                # not a reason to stop: one bounded correction turn names the edit and count.
+                finding = (source_match_finding(decision, files)
+                           if str(error) == SOURCE_MATCH_ERROR and self.repair_rounds else None)
+                if finding is None:
+                    raise
+                correction = {'rejected_decision_digest': digest(canonical(decision)), 'finding': finding}
+                state['phase'] = 'CORRECTION_BUILDER'
+                turn = protocol.repair_turn(rejected_decision=decision, findings=[finding],
+                                            round_number=1, rounds=self.repair_rounds,
+                                            edits_input_limit=self.repair_edits_input_limit,
+                                            output_token_limit=self.repair_output_token_limit)
+                decision = json.loads(canonical(await self.repair_builder(turn)))
+                state['phase'] = 'CORRECTION_PROPOSAL_VALIDATION'
+                protocol.validate_decision(decision)
             if decision['type'] != 'apply_edits':
                 result = {'status': 'NEEDS_INPUT', 'decision_type': decision['type']}
                 outcome = 'STOPPED'
@@ -209,6 +256,8 @@ class DevelopmentTaskRunner:
                     if round_number > 1:
                         artifact['previous_rounds'] = history
                     current = repair
+                if correction is not None:
+                    artifact['correction'] = correction  # Evidence of the extra Builder turn.
                 artifact['result'] = result
                 state['phase'] = 'ARTIFACT'
                 # Sink must persist exclusively; failure leaves an uncertain consumed attempt.
@@ -223,7 +272,8 @@ class DevelopmentTaskRunner:
             if isinstance(error, OpenAIProviderProtocolError):
                 # Never persist exception text, provider bodies or credentials.
                 result['failure_code'] = error.failure_code if error.failure_code in PROVIDER_FAILURE_CODES else 'protocol_failure'
-            elif phase in ('PROPOSAL_VALIDATION', 'REPAIR_PROPOSAL_VALIDATION') and isinstance(error, StateError):
+            elif phase in ('PROPOSAL_VALIDATION', 'REPAIR_PROPOSAL_VALIDATION',
+                           'CORRECTION_PROPOSAL_VALIDATION') and isinstance(error, StateError):
                 result['failure_code'] = TASK_VALIDATION_FAILURES.get(str(error), 'task_validation_failure')
             elif phase == 'BINDING' and isinstance(error, StateError):
                 # Before any provider call: report the fixed Factory reason (no untrusted text).
