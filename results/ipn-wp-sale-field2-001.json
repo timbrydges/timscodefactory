@@ -1,0 +1,41 @@
+{
+  "attempt_id": "ipn-wp-sale-field2-001",
+  "factory_commit": "8ee0d36ac620e4aceebaa04b00d1cf25d813b47a",
+  "outcome": {
+    "entry_id": "ipn-wp-sale-field2-001",
+    "result": {
+      "artifact_digest": "sha256:e4473ef8130bb3f70714c7ca71d2ee97863ab36093ea98b46862547b58e59ffe",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:042cb9ed0ac3c26ea027aa79fc47f8f41e9ce532646373de7a43efb8e77c7e0e",
+      "review_input_digest": "sha256:4dfb8644b018c06efddc13dba18df345aa42f09d6fcedc7343eb391c4859dca2",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:93d52761cc3b3efe61409413bda333a7aba4bc30aa68859433dd7c76a8e8c659"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00818400",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add WP_SALE as the first sale ID fallback and regression tests for an affiliate notification and fallback precedence."
+    },
+    "qa": {
+      "cost_usd": "0.00870000",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.03294400",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.04982800",
+  "uncertain_max_usd": "0"
+}
