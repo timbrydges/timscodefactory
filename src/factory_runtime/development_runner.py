@@ -48,6 +48,37 @@ def source_match_finding(decision, files):
     return None
 
 
+DELIVERY_ERROR = 'proposal omits required delivery changes'
+
+
+def delivery_finding(decision, files, delivery):
+    """Name the required paths a proposal leaves unchanged, or None."""
+    if (type(decision) is not dict or decision.get('type') != 'apply_edits'
+            or type(decision.get('edits')) is not list or type(delivery) is not dict):
+        return None
+    required = delivery.get('required_changed_paths')
+    if type(required) is not list or not all(type(p) is str for p in required):
+        return None
+    working = {}
+    for edit in decision['edits']:
+        if type(edit) is not dict or type(edit.get('path')) is not str:
+            return None
+        path, old, new = edit['path'], edit.get('old_text'), edit.get('new_text')
+        if type(old) is not str or type(new) is not str:
+            return None
+        if path in files:
+            working[path] = working.get(path, files[path]).replace(old, new, 1) if old else working.get(path, files[path])
+        else:
+            working[path] = new
+    missing = [p for p in required if working.get(p, files.get(p)) == files.get(p)
+               or not str(working.get(p, '')).strip()]
+    if not missing:
+        return None
+    return ('The proposal was rejected before any check ran because it leaves required files '
+            'unchanged or empty: %s. Return one complete proposal that changes every required '
+            'file named in the specification.' % ', '.join(p[:200] for p in missing[:10]))
+
+
 def superseded_acceptance_tests(spec, existing):
     """Earlier contract-owned acceptance tests that this owner-reviewed contract retires.
 
@@ -186,10 +217,14 @@ class DevelopmentTaskRunner:
             try:
                 protocol.validate_decision(decision)
             except StateError as error:
-                # An edit whose old text matches zero or several places is a fixable slip,
-                # not a reason to stop: one bounded correction turn names the edit and count.
-                finding = (source_match_finding(decision, files)
-                           if str(error) == SOURCE_MATCH_ERROR and self.repair_rounds else None)
+                # An edit whose old text matches zero or several places, or a proposal that
+                # leaves a required file unchanged, is a fixable slip, not a reason to stop:
+                # one bounded correction turn names the edit or paths (never file contents).
+                finding = None
+                if self.repair_rounds and str(error) == SOURCE_MATCH_ERROR:
+                    finding = source_match_finding(decision, files)
+                elif self.repair_rounds and str(error) == DELIVERY_ERROR:
+                    finding = delivery_finding(decision, files, protocol.turn.get('delivery'))
                 if finding is None:
                     raise
                 correction = {'rejected_decision_digest': digest(canonical(decision)), 'finding': finding}

@@ -282,6 +282,29 @@ class DevelopmentRepairRoundTests(DevelopmentRunnerTests):
                          ('PROPOSAL_VALIDATION', 'source_match_not_unique'))
         self.assertNotIn('repair_builder', self.calls)
 
+    def test_incomplete_delivery_gets_one_correction_turn(self):
+        import test_task_new_files
+        f = test_task_new_files.TaskNewFileTests()
+        f.setUp()
+        self.runner.snapshot = f.snapshot
+        self.runner.delivery = {'mode': 'complete_task_single_proposal',
+            'required_changed_paths': [f.page, f.helper, f.test], 'test_command': ['node', '--test']}
+        partial = {**f.decision, 'edits': [f.decision['edits'][0]]}
+        async def builder(turn):
+            self.calls.append('builder')
+            return partial
+        self.runner.builder = builder
+        self.repair_decision = f.decision
+        self.verdicts = ['APPROVE']
+        result = self.tick()
+        self.assertEqual(result['status'], 'TICK_COMPLETED')
+        self.assertEqual(self.calls, ['builder', 'repair_builder', 'tests', 'reviewer'])
+        finding = self.repair_turns[0]['repair']['review_findings'][0]
+        missing = [e['path'] for e in f.decision['edits'][1:]]
+        for path in missing:
+            self.assertIn(path, finding)
+        self.assertNotIn(f.decision['edits'][0]['path'] + ',', finding)
+
     def test_invalid_repair_configuration_rejected(self):
         for kw in ({'repair_rounds': 3}, {'repair_rounds': 1, 'repair_builder': None}, {'repair_rounds': True}):
             with self.subTest(kw=kw), self.assertRaises(StateError):
