@@ -3,7 +3,7 @@
   "repository": "timbrydges/bonus-library",
   "ideas": [
     {
-      "idea_id": "ipn-intake-tolerant",
+      "idea_id": "ipn-intake-tolerant2",
       "objective": "Accept real WarriorPlus and JVZoo sale notifications whatever body encoding they use, and log only field names when one is rejected, so the live WarriorPlus test (which returned 400) can pass.",
       "requirements": [
         "Create src/lib/ipn-body.ts with export function parseIpnBody(contentType: string, text: string): Record<string, string> | null. When contentType includes \"application/json\" or text (trimmed) starts with \"{\": JSON.parse it (null when invalid or not a plain object) and keep only string, number and boolean values, converted with String(). Otherwise parse text with new URLSearchParams(text) (this covers application/x-www-form-urlencoded). Return null for multipart bodies (contentType includes \"multipart/form-data\") so the caller can fall back to formData.",

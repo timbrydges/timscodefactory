@@ -201,3 +201,28 @@ class RedactedDiagnosticsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FailureExcerptFromFullOutputTests(unittest.TestCase):
+    """A full-suite run is far longer than the excerpts; the failing test must survive."""
+
+    def test_failure_in_the_middle_of_a_long_run_is_kept(self) -> None:
+        lines = []
+        for n in range(1, 401):
+            if n == 200:
+                lines += ["# Subtest: shows the form error message", "not ok 200 - route reads the body once", "  ---",
+                          "  location: '/w/tests/ipn-route.test.mjs:9:1'", "  error: |-",
+                          "    Expected values to be strictly equal:", "  name: 'AssertionError'", "  ..."]
+            else:
+                lines += [f"# Subtest: shows error copy {n}", f"ok {n} - shows error copy {n}", "  ---",
+                          "  duration_ms: 0.5", "  ..."]
+        stdout = ("\n".join(lines) + "\n# pass 399\n# fail 1\n").encode()
+        req = request()
+        capture = RedactedDiagnosticCapture()
+        capture.capture(req, receipt(req, stdout, b""), stdout, b"")
+        found = capture.take(req, receipt(req, stdout, b""))
+        self.assertTrue(found.stdout_truncated)
+        self.assertNotIn("not ok 200", found.stdout_excerpt)
+        self.assertTrue(found.failure_excerpt.startswith("not ok 200 - route reads the body once"))
+        self.assertIn("ipn-route.test.mjs:9:1", found.failure_excerpt)
+        self.assertLessEqual(len(found.failure_excerpt), 3800)

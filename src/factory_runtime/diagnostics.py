@@ -109,6 +109,34 @@ def _truncate(text: str, max_chars: int) -> tuple[str, bool]:
     return text[:head] + marker + text[-tail:], True
 
 
+FAILURE_MARKERS = re.compile(r'^\s*not ok\b|AssertionError|\berror\b|Error:|^\s*(expected|actual|operator|location):', re.I)
+
+
+def failure_excerpt(text, limit=3800):
+    """Lines naming failing tests and assertions (node:test TAP, tsc, eslint), bounded.
+
+    A failing ``not ok`` line keeps the YAML block after it (error, expected,
+    actual, location) and these blocks come first, so passing tests whose names
+    merely mention an error cannot crowd out the real failure; other error lines
+    follow with one line of context.
+    """
+    lines = text.splitlines()
+    failing, other = set(), set()
+    for i, line in enumerate(lines):
+        if not FAILURE_MARKERS.search(line):
+            continue
+        if not line.strip().startswith('not ok'):
+            other.update(range(i, min(len(lines), i + 2)))
+            continue
+        for j in range(i, min(len(lines), i + 24)):  # The YAML block ends with '...'.
+            failing.add(j)
+            if j > i and lines[j].strip() == '...':
+                break
+    parts = ['\n'.join(lines[i] for i in sorted(failing)),
+             '\n'.join(lines[i] for i in sorted(other - failing))]
+    return '\n'.join(p for p in parts if p)[:limit]
+
+
 @dataclass(frozen=True)
 class SanitizedModelText:
     """Bounded text safe enough for model context; never authoritative evidence."""
@@ -150,6 +178,8 @@ class RuntimeDiagnostics:
     stdout_truncated: bool
     stderr_truncated: bool
     sanitizer_version: str = _SANITIZER_VERSION
+    # Failing tests and assertions from the whole redacted output, not the truncated excerpts.
+    failure_excerpt: str = ""
 
 
 class DiagnosticSource(Protocol):
@@ -222,6 +252,7 @@ class RedactedDiagnosticCapture:
             redaction_count=stdout_redactions + stderr_redactions,
             stdout_truncated=stdout_truncated,
             stderr_truncated=stderr_truncated,
+            failure_excerpt=failure_excerpt(stdout_text + "\n" + stderr_text),
         )
 
     def take(self, request: SandboxRequest, receipt: SandboxReceipt) -> RuntimeDiagnostics:
