@@ -1,0 +1,41 @@
+{
+  "attempt_id": "ipn-intake-tolerant3-001",
+  "factory_commit": "018d0e80885cd5c41341ae5a1de2103dbabc1f63",
+  "outcome": {
+    "entry_id": "ipn-intake-tolerant3-001",
+    "result": {
+      "artifact_digest": "sha256:3b8e0b527a1bf5615bd6364521bfa411a15d2892d13a193f3af75a84bbc340ea",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:7acf22b1b01714e7109734eb71439191a1b86641c25f99bd9a57e0528b2b4bf0",
+      "review_input_digest": "sha256:ebcb8c86d8c8f3038f3bb3ba3ec26ef8f8731c6bbfc12dd83674c1e99383ce59",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:8c99fcc0bf984875c2fe32605ffc94616873201076821aab8ee96418f96ffd4c"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01257000",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add tolerant IPN body parsing and WarriorPlus field normalization, integrate rejection logging and body limits, and add parser regression tests."
+    },
+    "qa": {
+      "cost_usd": "0.00939150",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.03435600",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.05631750",
+  "uncertain_max_usd": "0"
+}
