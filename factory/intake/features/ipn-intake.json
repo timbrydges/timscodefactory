@@ -74,6 +74,50 @@
           "text": "normalizeWarriorPlusFields("
         }
       ]
+    },
+    {
+      "idea_id": "ipn-wp-sale-field",
+      "depends_on": [
+        "ipn-intake-tolerant3"
+      ],
+      "objective": "Record real WarriorPlus affiliate sale notifications: the live Send Test (multipart) carries the sale id in WP_SALE, which the endpoint does not read yet, so it answers 400.",
+      "requirements": [
+        "Do not change src/lib/warriorplus-ipn.ts, src/lib/jvzoo-ipn.ts, src/app/api/ipn/[network]/[token]/route.ts or any Factory acceptance test.",
+        "In src/lib/ipn-body.ts, normalizeWarriorPlusFields: put normalized.WP_SALE first in the sale-id fallback list, so the line reads exactly const fallback = [normalized.WP_SALE, normalized.WP_SALE_ID, normalized.WP_TXNID, normalized.WP_TRANSACTION_ID] (followed by the existing .find). Change nothing else; use an anchored edit.",
+        "In tests/ipn-body.test.mjs add a test using the field names of a real WarriorPlus affiliate IPN (IPN_ID, IPN_RCPT_TYPE, WP_ACTION=sale, WP_AFFID, WP_ITEM_NAME, WP_OFFER_ID, WP_PAYMENT_STATUS, WP_SALE, WP_SALE_AMOUNT, WP_SALE_TYPE, WP_SECURITYKEY; no WP_SALEID and no buyer email): normalizeWarriorPlusFields sets WP_SALEID to the WP_SALE value, and passing the result to parseWarriorPlusIpn (import from ../src/lib/warriorplus-ipn.ts) gives event \"sale\", that sale id, buyerEmail null and no WP_SECURITYKEY in the payload. Keep every existing test."
+      ],
+      "allowed_paths": [
+        "src/lib/ipn-body.ts",
+        "tests/ipn-body.test.mjs"
+      ],
+      "builder_test": "tests/ipn-body.test.mjs",
+      "model": "gpt-6.1-terra",
+      "reference_paths": [
+        "src/lib/warriorplus-ipn.ts",
+        "src/app/api/ipn/[network]/[token]/route.ts"
+      ],
+      "regression_acceptance_tests": [
+        "tests/factory-acceptance/ipn-intake-tolerant3.acceptance.test.mjs",
+        "tests/factory-acceptance/warriorplus-ipn.acceptance.test.mjs",
+        "tests/factory-acceptance/jvzoo-ipn.acceptance.test.mjs"
+      ],
+      "acceptance": [
+        {
+          "type": "source_contains",
+          "path": "src/lib/ipn-body.ts",
+          "text": "[normalized.WP_SALE, normalized.WP_SALE_ID, normalized.WP_TXNID, normalized.WP_TRANSACTION_ID]"
+        },
+        {
+          "type": "source_contains",
+          "path": "tests/ipn-body.test.mjs",
+          "text": "WP_SALE"
+        },
+        {
+          "type": "source_contains",
+          "path": "tests/ipn-body.test.mjs",
+          "text": "IPN_RCPT_TYPE"
+        }
+      ]
     }
   ]
 }
