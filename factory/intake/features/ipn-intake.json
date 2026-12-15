@@ -1,0 +1,41 @@
+{
+  "feature_id": "ipn-intake",
+  "repository": "timbrydges/bonus-library",
+  "ideas": [
+    {
+      "idea_id": "ipn-intake-tolerant",
+      "objective": "Accept real WarriorPlus and JVZoo sale notifications whatever body encoding they use, and log only field names when one is rejected, so the live WarriorPlus test (which returned 400) can pass.",
+      "requirements": [
+        "Create src/lib/ipn-body.ts with export function parseIpnBody(contentType: string, text: string): Record<string, string> | null. When contentType includes \"application/json\" or text (trimmed) starts with \"{\": JSON.parse it (null when invalid or not a plain object) and keep only string, number and boolean values, converted with String(). Otherwise parse text with new URLSearchParams(text) (this covers application/x-www-form-urlencoded). Return null for multipart bodies (contentType includes \"multipart/form-data\") so the caller can fall back to formData.",
+        "In src/lib/warriorplus-ipn.ts make field lookup case-insensitive (WP_SALEID, wp_saleid and WP_SaleId are the same), and take saleId from the first non-empty of WP_SALEID, WP_SALE_ID, WP_TXNID, WP_TRANSACTION_ID. Keep every existing behaviour and limit (200-character sale id, action mapping, 40 payload fields of at most 500 characters, payload keys normalised to upper case and still starting with \"WP_\", never WP_SECURITYKEY). Use anchored edits.",
+        "In src/app/api/ipn/[network]/[token]/route.ts read the body once with await request.text() (keep the 16384 content-length check and also return 413 when the text is longer than 16384), parse it with parseIpnBody(request.headers.get(\"content-type\") ?? \"\", text); only when that returns null and the content type is multipart, build the fields from new Response(text, { headers: { \"content-type\": contentType } }).formData(). When the fields cannot be read or the parser returns null, call console.warn(\"ipn rejected\", JSON.stringify({ network, contentType, fields: Object.keys(fields ?? {}).sort().slice(0, 60) })) and return 400. Never log the token, field values, emails or the payload. Change nothing else.",
+        "Write tests/ipn-body.test.mjs for parseIpnBody (urlencoded, JSON by header, JSON by leading brace, invalid JSON gives null, nested values dropped, multipart gives null) and the new WarriorPlus lookups (lower-case keys, WP_TXNID fallback, security key still excluded). Existing tests/warriorplus-ipn.test.mjs and tests/jvzoo-ipn.test.mjs must still pass unchanged."
+      ],
+      "allowed_paths": [
+        "src/lib/ipn-body.ts",
+        "src/lib/warriorplus-ipn.ts",
+        "src/app/api/ipn/[network]/[token]/route.ts",
+        "tests/ipn-body.test.mjs"
+      ],
+      "builder_test": "tests/ipn-body.test.mjs",
+      "model": "gpt-6.1-terra",
+      "reference_paths": [
+        "src/lib/jvzoo-ipn.ts"
+      ],
+      "regression_acceptance_tests": [
+        "tests/factory-acceptance/warriorplus-ipn.acceptance.test.mjs",
+        "tests/factory-acceptance/jvzoo-ipn.acceptance.test.mjs"
+      ],
+      "acceptance": [
+        {"type": "source_contains", "path": "src/lib/ipn-body.ts", "text": "export function parseIpnBody("},
+        {"type": "source_contains", "path": "src/lib/ipn-body.ts", "text": "new URLSearchParams("},
+        {"type": "source_contains", "path": "src/lib/warriorplus-ipn.ts", "text": "WP_TXNID"},
+        {"type": "source_excludes", "path": "src/lib/warriorplus-ipn.ts", "text": "console."},
+        {"type": "source_contains", "path": "src/app/api/ipn/[network]/[token]/route.ts", "text": "parseIpnBody("},
+        {"type": "source_contains", "path": "src/app/api/ipn/[network]/[token]/route.ts", "text": "\"ipn rejected\""},
+        {"type": "source_contains", "path": "src/app/api/ipn/[network]/[token]/route.ts", "text": "record_affiliate_sale"},
+        {"type": "source_excludes", "path": "src/app/api/ipn/[network]/[token]/route.ts", "text": "console.log"}
+      ]
+    }
+  ]
+}
