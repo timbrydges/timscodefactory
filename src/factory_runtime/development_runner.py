@@ -16,30 +16,7 @@ from .task_review import TaskReviewProtocol
 from .worker import digest
 from .repository_snapshot import RepositoryFile, RepositorySnapshot
 from .openai_provider import OpenAIProviderProtocolError, PROVIDER_FAILURE_CODES
-
-
-FAILURE_MARKERS = re.compile(r'^\s*not ok\b|AssertionError|\berror\b|Error:|^\s*(expected|actual|operator|location):', re.I)
-
-
-def failure_excerpt(text, limit=3800):
-    """Lines naming failing tests and assertions (node:test TAP, tsc, eslint), bounded.
-
-    A failing ``not ok`` line keeps the YAML block after it (error, expected,
-    actual, location); other error lines keep one line of context.
-    """
-    lines = text.splitlines()
-    picked = set()
-    for i, line in enumerate(lines):
-        if not FAILURE_MARKERS.search(line):
-            continue
-        if not line.strip().startswith('not ok'):
-            picked.update(range(i, min(len(lines), i + 2)))
-            continue
-        for j in range(i, min(len(lines), i + 24)):  # The YAML block ends with '...'.
-            picked.add(j)
-            if j > i and lines[j].strip() == '...':
-                break
-    return '\n'.join(lines[i] for i in sorted(picked))[:limit]
+from .diagnostics import FAILURE_MARKERS, failure_excerpt  # noqa: F401 (re-exported)
 
 
 def superseded_acceptance_tests(spec, existing):
@@ -131,7 +108,8 @@ class DevelopmentTaskRunner:
                     text = (found.stdout_excerpt + '\n' + found.stderr_excerpt).strip()
                     # Redacted, bounded and untrusted; evidence and repair input only.
                     artifact['test_output_tail'] = text[-1700:]
-                    focused = failure_excerpt(text)
+                    # Taken from the full output: the excerpts above drop the middle of a long run.
+                    focused = getattr(found, 'failure_excerpt', '') or failure_excerpt(text)
                     if focused:
                         artifact['test_failure_excerpt'] = focused
                 except Exception:
