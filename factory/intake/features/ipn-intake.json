@@ -76,7 +76,7 @@
       ]
     },
     {
-      "idea_id": "ipn-wp-sale-field",
+      "idea_id": "ipn-wp-sale-field2",
       "depends_on": [
         "ipn-intake-tolerant3"
       ],
