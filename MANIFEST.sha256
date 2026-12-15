@@ -581,6 +581,7 @@ cd4e0c0ce1c881899e510cf6c218cc349c35754b2ba5d8c7fcf017b1277be15b  factory/intake
 6cbaf2b8ad7956600cf0ca9b188aa1a935c2844fca3d40ccb7b816e8004d8392  factory/intake/bonus-library-ipn-intake-tolerant2.json
 4d85336b4aa38c10646a14bdb30a75ecc7263db7a4d21252b4a9a69066ced4ad  factory/intake/bonus-library-ipn-intake-tolerant3.json
 d868bdcad3fb625254861484091cac24000ff83b3de42cefcb3b80fbeb7763fe  factory/intake/bonus-library-ipn-wp-sale-field.json
+c7119b1af073061f577cc65c8c3eb8edb2b21454a67dad6621d4bf76d26ce5bb  factory/intake/bonus-library-ipn-wp-sale-field2.json
 23fd33efbd8d3f4656cf8c6917ce67012380c1332ce18c34d08be87fb99348ab  factory/intake/bonus-library-jvzoo-ipn.json
 e4fee5cb2f6bbabe3c4750870786a1bf9ce5701b502be01c64dd56eae39e4d5b  factory/intake/bonus-library-public-bridge-page.json
 4fa4642676f2137cdd92423108e80f56df9325cd71faad5610183487356c9944  factory/intake/bonus-library-public-bridge-schema.json
@@ -685,6 +686,8 @@ cd4e0c0ce1c881899e510cf6c218cc349c35754b2ba5d8c7fcf017b1277be15b  factory/projec
 689d3b84859576a068a94bd0d77e781e907fd2b9cfce1c602b7eb644a94b502a  factory/projects/bonus-library-ipn-intake-tolerant3/task.json
 d868bdcad3fb625254861484091cac24000ff83b3de42cefcb3b80fbeb7763fe  factory/projects/bonus-library-ipn-wp-sale-field/intake.json
 2ffe3977b7a46d4efe502d6ad686c328a83c76080a5e9e83900800253feb3771  factory/projects/bonus-library-ipn-wp-sale-field/task.json
+c7119b1af073061f577cc65c8c3eb8edb2b21454a67dad6621d4bf76d26ce5bb  factory/projects/bonus-library-ipn-wp-sale-field2/intake.json
+c5fe42f3a49c072b52c6148bd2f47118c1a2d82ec7b3f8bb50bf48c8b3d67ecb  factory/projects/bonus-library-ipn-wp-sale-field2/task.json
 23fd33efbd8d3f4656cf8c6917ce67012380c1332ce18c34d08be87fb99348ab  factory/projects/bonus-library-jvzoo-ipn/intake.json
 85e07c32829c701ce3e1e03ff2da1f12eed00f264f679abdfd986e90a9cc6d31  factory/projects/bonus-library-jvzoo-ipn/task.json
 ffd5c00411df88c97b538f7caef7a41f8e7252af8e74c92be5710f2c6cfc6a6f  factory/projects/bonus-library-library-archive/acceptance/library-archive.acceptance.test.mjs
