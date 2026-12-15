@@ -1,0 +1,24 @@
+{
+  "attempt_id": "ipn-wp-sale-field-001",
+  "factory_commit": "8de093155812240bd372f3e1658fc9694781a9d5",
+  "outcome": {
+    "entry_id": "ipn-wp-sale-field-001",
+    "result": {
+      "error_type": "StateError",
+      "failure_code": "incomplete_delivery",
+      "phase": "PROPOSAL_VALIDATION",
+      "status": "NEEDS_RECONCILIATION"
+    },
+    "status": "NEEDS_RECONCILIATION"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00835400",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add WP_SALE as the first WarriorPlus sale ID fallback and cover affiliate IPN parsing and fallback precedence."
+    }
+  },
+  "total_cost_usd": "0.00835400",
+  "uncertain_max_usd": "0"
+}
