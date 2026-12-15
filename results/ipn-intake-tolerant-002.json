@@ -1,0 +1,32 @@
+{
+  "attempt_id": "ipn-intake-tolerant-002",
+  "factory_commit": "3330b30eb8ab9150264bdd9ddbbb7ffe64658d34",
+  "outcome": {
+    "entry_id": "ipn-intake-tolerant-002",
+    "result": {
+      "artifact_digest": "sha256:b2c3d05c9bd1791d165a748722622b7bd2fb1e31a927e8c29a78c550cebbf363",
+      "authoritative": false,
+      "decision_type": "escalate",
+      "release_authorized": false,
+      "status": "REPAIR_NEEDS_INPUT"
+    },
+    "status": "STOPPED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01346800",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add tolerant IPN body parsing, case-insensitive WarriorPlus identifiers, bounded rejection diagnostics, and regression tests."
+    },
+    "repair_builder": {
+      "cost_usd": "0.00773800",
+      "decision_type": "escalate",
+      "state": "COMPLETED",
+      "summary": "The check output reports one failed test but omits its name and assertion. The relevant test files and full failure output are not supplied or available for permitted reads, so I cannot identify and safely resolve the failure."
+    }
+  },
+  "tests": "TESTS_FAILED",
+  "total_cost_usd": "0.02120600",
+  "uncertain_max_usd": "0"
+}

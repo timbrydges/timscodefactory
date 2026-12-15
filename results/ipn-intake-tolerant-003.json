@@ -1,0 +1,24 @@
+{
+  "attempt_id": "ipn-intake-tolerant-003",
+  "factory_commit": "3330b30eb8ab9150264bdd9ddbbb7ffe64658d34",
+  "outcome": {
+    "entry_id": "ipn-intake-tolerant-003",
+    "result": {
+      "error_type": "StateError",
+      "failure_code": "source_match_not_unique",
+      "phase": "PROPOSAL_VALIDATION",
+      "status": "NEEDS_RECONCILIATION"
+    },
+    "status": "NEEDS_RECONCILIATION"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01295300",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add tolerant IPN body parsing, case-insensitive WarriorPlus identifiers, rejection diagnostics, and regression tests."
+    }
+  },
+  "total_cost_usd": "0.01295300",
+  "uncertain_max_usd": "0"
+}
