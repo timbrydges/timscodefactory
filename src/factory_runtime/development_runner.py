@@ -146,6 +146,16 @@ class DevelopmentTaskRunner:
         kept = tuple(f for f in self.snapshot.files if f.path not in retired)
         return RepositorySnapshot(self.snapshot.repository, self.snapshot.commit, kept + tuple(extra))
 
+    def _correction_finding(self, error, decision, files, protocol):
+        """A finding for a fixable proposal slip, or None when the error must stop the run."""
+        if not self.repair_rounds:
+            return None
+        if str(error) == SOURCE_MATCH_ERROR:
+            return source_match_finding(decision, files)
+        if str(error) == DELIVERY_ERROR:
+            return delivery_finding(decision, files, protocol.turn.get('delivery'))
+        return None
+
     async def _evaluate(self, task, protocol, decision, reviewer, save_evidence, state, prefix):
         """Candidate -> isolated tests -> review for one complete proposal."""
         state['phase'] = prefix + 'CANDIDATE'
@@ -220,11 +230,7 @@ class DevelopmentTaskRunner:
                 # An edit whose old text matches zero or several places, or a proposal that
                 # leaves a required file unchanged, is a fixable slip, not a reason to stop:
                 # one bounded correction turn names the edit or paths (never file contents).
-                finding = None
-                if self.repair_rounds and str(error) == SOURCE_MATCH_ERROR:
-                    finding = source_match_finding(decision, files)
-                elif self.repair_rounds and str(error) == DELIVERY_ERROR:
-                    finding = delivery_finding(decision, files, protocol.turn.get('delivery'))
+                finding = self._correction_finding(error, decision, files, protocol)
                 if finding is None:
                     raise
                 correction = {'rejected_decision_digest': digest(canonical(decision)), 'finding': finding}
@@ -267,7 +273,25 @@ class DevelopmentTaskRunner:
                                                 output_token_limit=self.repair_output_token_limit)
                     repair = json.loads(canonical(await self.repair_builder(turn)))
                     state['phase'] = prefix + 'PROPOSAL_VALIDATION'
-                    protocol.validate_decision(repair)
+                    round_correction = None
+                    try:
+                        protocol.validate_decision(repair)
+                    except StateError as error:
+                        # Same fixable slips as the first proposal: at most one correction
+                        # turn per round, carrying the round's findings plus the slip.
+                        finding = self._correction_finding(error, repair, files, protocol)
+                        if finding is None:
+                            raise
+                        round_correction = {'rejected_decision_digest': digest(canonical(repair)),
+                                            'finding': finding}
+                        state['phase'] = prefix + 'CORRECTION_BUILDER'
+                        turn = protocol.repair_turn(rejected_decision=repair, findings=findings + [finding],
+                                                    round_number=round_number, rounds=self.repair_rounds,
+                                                    edits_input_limit=self.repair_edits_input_limit,
+                                                    output_token_limit=self.repair_output_token_limit)
+                        repair = json.loads(canonical(await self.repair_builder(turn)))
+                        state['phase'] = prefix + 'CORRECTION_PROPOSAL_VALIDATION'
+                        protocol.validate_decision(repair)
                     round_record = {'proposal': current, 'result': result,
                                     'review_decision': artifact.get('review_decision')}
                     first = first or round_record
@@ -287,6 +311,8 @@ class DevelopmentTaskRunner:
                     artifact, result, outcome = await self._evaluate(
                         task, protocol, repair, reviewer, save, state, prefix)
                     artifact['repair_round'] = round_number
+                    if round_correction is not None:
+                        artifact['repair_correction'] = round_correction
                     artifact['first_round'] = first
                     if round_number > 1:
                         artifact['previous_rounds'] = history
@@ -307,8 +333,7 @@ class DevelopmentTaskRunner:
             if isinstance(error, OpenAIProviderProtocolError):
                 # Never persist exception text, provider bodies or credentials.
                 result['failure_code'] = error.failure_code if error.failure_code in PROVIDER_FAILURE_CODES else 'protocol_failure'
-            elif phase in ('PROPOSAL_VALIDATION', 'REPAIR_PROPOSAL_VALIDATION',
-                           'CORRECTION_PROPOSAL_VALIDATION') and isinstance(error, StateError):
+            elif phase.endswith('PROPOSAL_VALIDATION') and isinstance(error, StateError):
                 result['failure_code'] = TASK_VALIDATION_FAILURES.get(str(error), 'task_validation_failure')
             elif phase == 'BINDING' and isinstance(error, StateError):
                 # Before any provider call: report the fixed Factory reason (no untrusted text).
