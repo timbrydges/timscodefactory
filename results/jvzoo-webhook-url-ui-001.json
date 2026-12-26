@@ -1,0 +1,41 @@
+{
+  "attempt_id": "jvzoo-webhook-url-ui-001",
+  "factory_commit": "6eab8dd2c5623bfae595887c1f98e7de8cffe007",
+  "outcome": {
+    "entry_id": "jvzoo-webhook-url-ui-001",
+    "result": {
+      "artifact_digest": "sha256:718cb832a04b4563dc4eae7dfc09caf6581763ef6b161ce557a211866c9726af",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:482a938f8e8254801dc7780693140d09447aa3384a2142cc93884e7a5890d1c7",
+      "review_input_digest": "sha256:1f69652c41f54e529c22c6bfb8b90c6c9c2c47bbd7235db0883879d5048999d6",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:d1111c62a1038462f2cccb162b29495fa9cf54c575cd398b1aec08c4ab6ee12a"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00719900",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Show the webhook URL for JVZoo pages and add a regression test for the condition."
+    },
+    "qa": {
+      "cost_usd": "0.01445250",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.05611600",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.07776750",
+  "uncertain_max_usd": "0"
+}
