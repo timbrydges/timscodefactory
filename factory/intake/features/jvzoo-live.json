@@ -1,0 +1,44 @@
+{
+  "feature_id": "jvzoo-live",
+  "repository": "timbrydges/bonus-library",
+  "ideas": [
+    {
+      "idea_id": "jvzoo-webhook-url-ui",
+      "objective": "Show the Webhook (IPN) URL and its Copy button for JVZoo bridge pages too, so the owner can paste it into JVZoo for the live JVZoo test (today it appears only for WarriorPlus pages).",
+      "requirements": [
+        "In src/app/dashboard/bridge-page-editor.tsx change only the condition that shows the Webhook (IPN) URL row from page.network === \"warriorplus\" to page.network === \"warriorplus\" || page.network === \"jvzoo\". Change nothing else; use an anchored edit.",
+        "In tests/affiliate-ui.test.mjs add one test that reads src/app/dashboard/bridge-page-editor.tsx and asserts it contains page.network === \"jvzoo\". Keep every existing test."
+      ],
+      "allowed_paths": [
+        "src/app/dashboard/bridge-page-editor.tsx",
+        "tests/affiliate-ui.test.mjs"
+      ],
+      "builder_test": "tests/affiliate-ui.test.mjs",
+      "model": "gpt-6.1-terra",
+      "reference_paths": [
+        "src/lib/bridge-page.ts"
+      ],
+      "regression_acceptance_tests": [
+        "tests/factory-acceptance/bridge-editor-ui.acceptance.test.mjs",
+        "tests/factory-acceptance/bridge-page-editor-v3-part1.acceptance.test.mjs"
+      ],
+      "acceptance": [
+        {
+          "type": "source_contains",
+          "path": "src/app/dashboard/bridge-page-editor.tsx",
+          "text": "page.network === \"warriorplus\" || page.network === \"jvzoo\""
+        },
+        {
+          "type": "source_contains",
+          "path": "src/app/dashboard/bridge-page-editor.tsx",
+          "text": "Webhook (IPN) URL"
+        },
+        {
+          "type": "source_contains",
+          "path": "tests/affiliate-ui.test.mjs",
+          "text": "jvzoo"
+        }
+      ]
+    }
+  ]
+}
