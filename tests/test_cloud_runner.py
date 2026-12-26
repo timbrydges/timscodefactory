@@ -199,6 +199,26 @@ class CloudRunnerTests(unittest.TestCase):
         self.assertEqual(self.ran, [])
         self.assertFalse((self.root / cloud.unattended.ACTIVATION).exists())
 
+    def test_owner_pause_stops_before_any_check_or_spend(self):
+        self.write(activation())
+        control = self.state.parent / 'control.json'
+        times = {'bonus-library-new-task': '2026-12-09T09:00:00+00:00'}
+        for body, paused in (({'kind': 'factory_owner_control_v1', 'paused': True}, True),
+                             ('not json', True), ({'paused': False}, True),
+                             ({'kind': 'factory_owner_control_v1', 'paused': False}, False)):
+            with self.subTest(body=body):
+                control.write_text(body if isinstance(body, str) else json.dumps(body))
+                git, self.ran = Git(times=times), []
+                result = cloud.run(self.root, self.state, self.bonus, now=NOW, env={}, git=git,
+                                   approved=['bonus-library-new-task'], run_once=self.run_once, control=control)
+                self.assertEqual(result['status'] == 'PAUSED', paused)
+                self.assertEqual(bool(self.ran), not paused)
+                if paused:
+                    self.assertEqual(git.calls, [])
+                    self.assertTrue(cloud.succeeded(result))
+        control.unlink()  # No control branch: running.
+        self.assertEqual(self.go(Git(times=times))['status'], 'RAN')
+
     def test_exit_status_flags_stopped_runs_for_owner_notification(self):
         self.assertTrue(cloud.succeeded({'status': 'NOTHING_TO_RUN'}))
         self.assertTrue(cloud.succeeded({'status': 'RAN', 'results': [{'status': 'APPROVED_AND_PUBLISHED'}]}))
@@ -209,7 +229,8 @@ class CloudRunnerTests(unittest.TestCase):
         text = (ROOT / '.github' / 'workflows' / 'factory-cloud-runner.yml').read_text()
         for fragment in ('group: factory-cloud-runner', 'cancel-in-progress: false', 'environment: factory-cloud',
                          "if: steps.plan.outputs.eligible == 'true'", 'scripts/cloud_runner.py plan',
-                         "github.ref == 'refs/heads/main'", 'size=256m', 'umask 077', 'scripts/cloud_runner.py run'):
+                         "github.ref == 'refs/heads/main'", 'size=256m', 'umask 077', 'scripts/cloud_runner.py run',
+                         'factory-owner-controls', '--control "$RUNNER_TEMP/control.json"'):
             self.assertIn(fragment, text)
         self.assertNotIn('pull_request', text)
         self.assertNotIn('--force', text)

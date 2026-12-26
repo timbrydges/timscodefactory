@@ -1,0 +1,91 @@
+name: factory-owner-controls
+
+# Owner controls by comment on any issue or pull request here: `Factory status`
+# (read-only report), `Pause factory` and `Resume factory` (the control record on
+# the factory-owner-controls branch; each commit is the audit record). Runs main's
+# code only; reads no secrets, never runs tasks, merges, releases or spends.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-owner-controls
+  cancel-in-progress: false
+
+jobs:
+  control:
+    if: >-
+      github.repository == 'timbrydges/timscodefactory' &&
+      github.event.comment.user.id == 214414801 &&
+      (startsWith(github.event.comment.body, 'Factory status') ||
+       startsWith(github.event.comment.body, 'Pause factory') ||
+       startsWith(github.event.comment.body, 'Resume factory'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write  # Push the control record to the factory-owner-controls branch only.
+      issues: write  # Reply to the owner's comment.
+      pull-requests: write  # Reply when the comment is on a pull request.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: python -m pip install --require-hashes -r requirements-ci.txt
+
+      - name: Apply the owner's command
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          C=$(python scripts/owner_controls.py command --event "$GITHUB_EVENT_PATH")
+          rc=0; git ls-remote --exit-code --heads origin factory-owner-controls > /dev/null || rc=$?
+          if [ "$rc" = "0" ]; then
+            git fetch --quiet origin factory-owner-controls
+            git worktree add --quiet -B factory-owner-controls "$RUNNER_TEMP/control" FETCH_HEAD
+          elif [ "$rc" = "2" ]; then
+            git worktree add --quiet --orphan -b factory-owner-controls "$RUNNER_TEMP/control"
+          else
+            echo "Could not read the control branch."; exit 1
+          fi
+          if [ "$C" = "status" ]; then
+            if git fetch --quiet origin factory-runner-state; then
+              git worktree add --quiet -B factory-runner-state "$RUNNER_TEMP/state" FETCH_HEAD
+            else
+              mkdir -p "$RUNNER_TEMP/state"
+            fi
+            drafts=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+              --jq '[.[] | select(.head.ref | startswith("factory-drafts/"))] | length')
+            python scripts/owner_controls.py status --state-dir "$RUNNER_TEMP/state" \
+              --control "$RUNNER_TEMP/control/control.json" --drafts "$drafts" > "$RUNNER_TEMP/reply.md"
+          else
+            python scripts/owner_controls.py apply --event "$GITHUB_EVENT_PATH" \
+              --control-dir "$RUNNER_TEMP/control" > "$RUNNER_TEMP/reply.md"
+            git -C "$RUNNER_TEMP/control" add control.json
+            git -C "$RUNNER_TEMP/control" -c user.name="factory-owner-controls" \
+              -c user.email="factory-owner-controls@users.noreply.github.com" \
+              commit --quiet --no-verify --allow-empty -m "Owner command: $C (comment by tim_brydges)"
+            git -C "$RUNNER_TEMP/control" push --quiet origin "HEAD:refs/heads/factory-owner-controls"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@"$RUNNER_TEMP/reply.md" > /dev/null
+
+      - name: Report a failed command
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
+            -f body="The owner command did not complete; nothing was changed unless the run log says otherwise. See the run log." > /dev/null

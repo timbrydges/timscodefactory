@@ -22,6 +22,9 @@ The activation record is the owner's switch. Example:
    "reviewer_input_price": "4.00", "reviewer_output_price": "20.00",
    "qa_input_price": "1.50", "qa_output_price": "7.50"}
 
+The owner's `Pause factory` comment (control.json on the factory-owner-controls
+branch, passed as --control) stops new runs before any check or spend.
+
 It never merges, releases, or deploys.
 """
 import argparse
@@ -206,7 +209,7 @@ def reserve(root, attempt):
 
 
 def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subprocess.run,
-        approved=None, run_once=None, dry=False):
+        approved=None, run_once=None, dry=False, control=None):
     """One cloud run; with ``dry`` only reports which tasks would run (no keys, no spend)."""
     now = now or datetime.now(timezone.utc)
     root = Path(runner_root)
@@ -214,6 +217,10 @@ def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subproces
     activation = read_cloud_activation(ACTIVATION, now)
     if activation is None:
         return {'status': 'DISABLED', 'reason': 'no factory/runner/cloud-activation.json; nothing was run',
+                'model_calls': 0}
+    from owner_controls import read_control
+    if read_control(control).get('paused'):  # The owner's `Pause factory` comment; fail-closed.
+        return {'status': 'PAUSED', 'reason': 'paused by the owner; comment `Resume factory` to continue',
                 'model_calls': 0}
     state = StateBranch(state_dir, root, git)
     ledger = state.load()
@@ -268,12 +275,14 @@ def main(argv=None):
     parser.add_argument('--attempt-parent')
     parser.add_argument('--state-dir')
     parser.add_argument('--bonus-main')
+    parser.add_argument('--control', help='control.json from the factory-owner-controls branch, if any')
     args = parser.parse_args(argv)
     if args.command == 'source-config':
         write_source_config(args.runner_root, args.key_path, args.attempt_parent)
         print('bonus-source-fetch.json written')
         return 0
-    result = run(args.runner_root, args.state_dir, args.bonus_main, dry=args.command == 'plan')
+    result = run(args.runner_root, args.state_dir, args.bonus_main, dry=args.command == 'plan',
+                 control=args.control)
     print(json.dumps(result, indent=2))
     if args.command == 'plan' and os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as handle:  # Expensive setup only when needed.
@@ -289,7 +298,7 @@ def succeeded(result):
                    for r in result['results'])
     if result['status'] == 'NOTHING_TO_RUN':
         return not result.get('needs_owner_review')  # Keep failing until the owner reviews.
-    return result['status'] in ('DISABLED', 'MONTH_BUDGET_REACHED', 'READY')
+    return result['status'] in ('DISABLED', 'PAUSED', 'MONTH_BUDGET_REACHED', 'READY')
 
 
 if __name__ == '__main__':
