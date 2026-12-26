@@ -199,6 +199,22 @@ class CloudRunnerTests(unittest.TestCase):
         self.assertEqual(self.ran, [])
         self.assertFalse((self.root / cloud.unattended.ACTIVATION).exists())
 
+    def test_retired_tasks_never_run_even_when_their_attempts_are_reconciled(self):
+        self.write(activation(reconciled=['old-task-001'], retired=['bonus-library-old-task']))
+        (self.state / 'results').mkdir()
+        (self.state / 'results' / 'old-task-001.json').write_text(json.dumps({'outcome': {'status': 'NEEDS_RECONCILIATION'}}))
+        times = {'bonus-library-old-task': '2026-12-09T09:00:00+00:00'}
+        result = self.go(Git(times=times), approved=['bonus-library-old-task'])
+        self.assertEqual(result, {'status': 'NOTHING_TO_RUN', 'model_calls': 0})
+        self.assertEqual(self.ran, [])
+        self.write(activation(reconciled=['old-task-001']))  # Reconciled alone lets it run again.
+        self.assertEqual(self.go(Git(times=times), approved=['bonus-library-old-task'])['status'], 'RAN')
+        for bad in ('old-task', ['../x'], [1]):
+            with self.subTest(bad=bad):
+                self.write(activation(retired=bad))
+                with self.assertRaises(ValueError):
+                    self.go(Git())
+
     def test_owner_pause_stops_before_any_check_or_spend(self):
         self.write(activation())
         control = self.state.parent / 'control.json'

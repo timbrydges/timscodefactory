@@ -146,6 +146,8 @@ def status_report(*, activation, ledger, control, state_dir, approved, approved_
     for path in sorted(results_dir.glob('*.json')) if results_dir.is_dir() else ():
         attempts[path.stem] = _result(state_dir, path.stem)['outer']
     reconciled = (activation or {}).get('reconciled', [])
+    retired = set((activation or {}).get('retired', []))
+    approved = [t for t in approved if t not in retired]
     since = cloud_runner._time(activation['approved_since']) if activation else None
     waiting = sorted(a for t in approved for a in cloud_runner.unresolved(t, attempts, reconciled))
     queued = []
@@ -157,6 +159,8 @@ def status_report(*, activation, ledger, control, state_dir, approved, approved_
     lines.append('- Approved, not yet run: %s.' % (', '.join('`%s`' % t for t in queued) or 'none'))
     lines.append('- Drafts waiting for your approval: %s.' % (drafts if drafts is not None else 'unknown'))
     lines.append('- Attempts waiting for your review: %s.' % (', '.join('`%s`' % a for a in waiting) or 'none'))
+    if retired:
+        lines.append('- Retired tasks (never run): %d.' % len(retired))
     recent = recent_attempts(state_dir, run=run)
     if recent:
         lines += ['', '| Latest attempts | Outcome | Reason | Cost (US$) |', '| --- | --- | --- | --- |']

@@ -49,7 +49,9 @@ ACTIVATION = ROOT / 'factory' / 'runner' / 'cloud-activation.json'
 STATE_BRANCH = 'factory-runner-state'
 FIELDS = {'kind', 'approved_by', 'expires_at', 'approved_since', 'max_usd_per_day', 'max_usd_per_month',
           'max_attempts_per_run', 'publish_approved', 'input_price', 'output_price'}
-OPTIONAL = {'reconciled'}  # Attempt ids the owner has reconciled; their tasks may run again.
+OPTIONAL = {'reconciled', 'retired'}
+# reconciled: attempt ids the owner has reviewed; their task may run again.
+# retired: task ids the owner has withdrawn (e.g. superseded by a delivered successor); they never run.
 DEFINITE = {'TICK_COMPLETED', 'REJECTED', 'STOPPED'}
 RESULT = re.compile(r'[a-z0-9-]{1,80}-[0-9]{3}\.json')
 MAX_MONTH = Decimal(100)
@@ -77,6 +79,10 @@ def read_cloud_activation(path, now):
     reconciled = record.get('reconciled', [])
     if type(reconciled) is not list or any(type(a) is not str or not RESULT.fullmatch(a + '.json') for a in reconciled):
         raise ValueError('reconciled must list attempt ids')
+    retired = record.get('retired', [])
+    if type(retired) is not list or any(type(t) is not str or not re.fullmatch(r'bonus-library-[a-z0-9-]{1,80}', t)
+                                        for t in retired):
+        raise ValueError('retired must list task ids')
     month = unattended._money(record['max_usd_per_month'], Decimal(0), MAX_MONTH)
     if unattended._money(record['max_usd_per_day'], Decimal(0), Decimal(20)) > month:
         raise ValueError('daily cap cannot exceed the monthly cap')
@@ -86,7 +92,8 @@ def read_cloud_activation(path, now):
 
 
 def _check_shared(record, now):
-    shared = {k: v for k, v in record.items() if k not in ('approved_since', 'max_usd_per_month', 'reconciled')}
+    shared = {k: v for k, v in record.items()
+              if k not in ('approved_since', 'max_usd_per_month', 'reconciled', 'retired')}
     shared.update(kind='factory_unattended_activation_v1', tasks=['bonus-library-check'],
                   key_source='environment')
     return unattended_record_valid(shared, now)
@@ -141,8 +148,11 @@ def unresolved(task, results, reconciled=()):
 def eligible_tasks(activation, *, approved, approved_at, is_delivered, results=None):
     since = _time(activation['approved_since'])
     results, reconciled = results or {}, activation.get('reconciled', [])
+    retired = set(activation.get('retired', []))
     picked = []
     for task in approved:
+        if task in retired:
+            continue
         when = approved_at(task)
         if when is None or when < since or is_delivered(task) or unresolved(task, results, reconciled):
             continue
@@ -151,7 +161,8 @@ def eligible_tasks(activation, *, approved, approved_at, is_delivered, results=N
 
 
 def unattended_record(activation, tasks, today_cap):
-    record = {k: v for k, v in activation.items() if k not in ('approved_since', 'max_usd_per_month', 'reconciled')}
+    record = {k: v for k, v in activation.items()
+              if k not in ('approved_since', 'max_usd_per_month', 'reconciled', 'retired')}
     record.update(kind='factory_unattended_activation_v1', tasks=tasks, key_source='environment',
                   max_usd_per_day=str(today_cap))
     return record
@@ -237,7 +248,9 @@ def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subproces
         activation, approved=approved, results=results,
         approved_at=lambda t: approval_time(t, git), is_delivered=lambda t: delivered(t, heads, bonus_main))
     if not tasks:
-        waiting = sorted(a for t in approved for a in unresolved(t, results, activation.get('reconciled', [])))
+        retired = set(activation.get('retired', []))
+        waiting = sorted(a for t in approved if t not in retired
+                         for a in unresolved(t, results, activation.get('reconciled', [])))
         return {'status': 'NOTHING_TO_RUN', 'model_calls': 0,
                 **({'needs_owner_review': waiting} if waiting else {})}
     if dry:

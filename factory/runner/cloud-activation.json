@@ -19,5 +19,10 @@
     "ipn-intake-tolerant-003",
     "ipn-intake-tolerant2-002",
     "ipn-wp-sale-field-001"
+  ],
+  "retired": [
+    "bonus-library-ipn-intake-tolerant",
+    "bonus-library-ipn-intake-tolerant2",
+    "bonus-library-ipn-wp-sale-field"
   ]
 }
