@@ -72,6 +72,15 @@ jobs:
           else
             git worktree add --quiet --orphan -b factory-runner-state "$RUNNER_TEMP/state"
           fi
+          # The owner's pause switch (`Pause factory` comment). A missing branch means running;
+          # any other lookup failure stops the job before any check or spend (fail-closed).
+          rc=0; git ls-remote --exit-code --heads origin factory-owner-controls > /dev/null || rc=$?
+          if [ "$rc" = "0" ]; then
+            git fetch --quiet origin factory-owner-controls
+            git show FETCH_HEAD:control.json > "$RUNNER_TEMP/control.json"
+          elif [ "$rc" != "2" ]; then
+            echo "Could not read the owner's control branch; not running."; exit 1
+          fi
 
       - name: Check for eligible tasks (no keys, no spend)
         id: plan
@@ -80,7 +89,8 @@ jobs:
         run: |
           set -euo pipefail
           python scripts/cloud_runner.py plan --runner-root "$RUNNER_TEMP/factory-runner" \
-            --state-dir "$RUNNER_TEMP/state" --bonus-main "$RUNNER_TEMP/bonus-main"
+            --state-dir "$RUNNER_TEMP/state" --bonus-main "$RUNNER_TEMP/bonus-main" \
+            --control "$RUNNER_TEMP/control.json"
 
       - name: Prepare the sandbox and private source access
         if: steps.plan.outputs.eligible == 'true'
@@ -111,7 +121,8 @@ jobs:
         run: |
           set -euo pipefail
           python scripts/cloud_runner.py run --runner-root "$RUNNER_TEMP/factory-runner" \
-            --state-dir "$RUNNER_TEMP/state" --bonus-main "$RUNNER_TEMP/bonus-main"
+            --state-dir "$RUNNER_TEMP/state" --bonus-main "$RUNNER_TEMP/bonus-main" \
+            --control "$RUNNER_TEMP/control.json"
 
       - name: Draft newly ready tasks for the owner's approval
         if: always() && steps.gate.outputs.active == 'true'

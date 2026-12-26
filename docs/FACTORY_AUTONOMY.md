@@ -268,7 +268,7 @@ milestone. AI-generated product descriptions are not Factory worker calls.
 | Durable dispatch | One claim under contention; crash cannot duplicate a provider call; paused/stale work rejected | Signed-scope and claim mechanics verified live in run 35663169496; integrated worker proof below |
 | Cloud worker | Approved task intake → claimed job → independently identified role → persisted result, survives worker restart | Worker integration verified live in run 35673170867; real adapters and continuous activation pending |
 | Automatic progression | Planner → Builder → Inspector → QA/security; bounded repairs; exact source/evidence binding; cumulative budget before every call | Components exist; integrated project run pending |
-| Owner controls | Visible queue, progress, spend, failure reason; pause/stop/resume; clear release request | End-to-end operator interface pending |
+| Owner controls | Visible queue, progress, spend, failure reason; pause/stop/resume; clear release request | Owner comments `Factory status` (queue, spend against caps, review backlog, latest outcomes and failure codes), `Pause factory` / `Resume factory` (fail-closed control record on the `factory-owner-controls` branch, read by the cloud runner before any check or spend) and `Release plan`; live use pending |
 | Acceptance and operation | Approved project runs with chat closed, two-worker contention and crash/pause tests, release authorization and rollback | Pending |
 
 Tim remains the sole production release authority and can intervene at any time.
