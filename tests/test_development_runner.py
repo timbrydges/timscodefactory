@@ -305,6 +305,50 @@ class DevelopmentRepairRoundTests(DevelopmentRunnerTests):
             self.assertIn(path, finding)
         self.assertNotIn(f.decision['edits'][0]['path'] + ',', finding)
 
+    def _repair_sequence(self, *decisions):
+        queue = list(decisions)
+        async def repair_builder(turn):
+            self.calls.append('repair_builder'); self.repair_turns.append(turn)
+            return queue.pop(0)
+        self.runner.repair_builder = repair_builder
+
+    def test_repair_round_anchor_slip_gets_one_correction_turn(self):
+        bad = json.loads(json.dumps(self.f.decision))
+        bad['edits'][0]['old_text'] = 'text that is not in the supplied file'
+        self._repair_sequence(bad, self.f.decision)
+        result = self.tick()
+        self.assertEqual(result['status'], 'TICK_COMPLETED')
+        self.assertEqual(self.calls, ['builder', 'tests', 'reviewer', 'repair_builder',
+                                      'repair_builder', 'tests', 'reviewer'])
+        findings = self.repair_turns[1]['repair']['review_findings']
+        self.assertEqual(findings[0], 'Type of readLibraryPage is not inferred')
+        self.assertIn('matches 0 places', findings[1])
+        self.assertNotIn(self.f.files[self.f.path][:40], findings[1])
+        artifact = self.artifacts[0]
+        self.assertEqual(artifact['repair_correction']['finding'], findings[1])
+        self.assertEqual(artifact['review_decision']['verdict'], 'APPROVE')
+        self.assertNotIn('correction', artifact)
+
+    def test_invalid_repair_correction_stops_for_reconciliation(self):
+        bad = {'type': 'apply_edits', 'summary': 'x', 'edits': [
+            {'path': self.f.path, 'old_text': 'still not there', 'new_text': 'y'}]}
+        self._repair_sequence(bad, bad)
+        result = self.tick()['result']
+        self.assertEqual((result['status'], result['phase'], result['failure_code']),
+                         ('NEEDS_RECONCILIATION', 'REPAIR_CORRECTION_PROPOSAL_VALIDATION',
+                          'source_match_not_unique'))
+        self.assertEqual(self.calls.count('repair_builder'), 2)
+        self.assertEqual(self.calls.count('tests'), 1)
+        self.assertEqual(self.artifacts, [])
+
+    def test_repair_round_unfixable_validation_error_still_stops(self):
+        self._repair_sequence({'type': 'apply_edits', 'summary': 'x', 'edits': [
+            {'path': 'outside/allowed.ts', 'old_text': 'a', 'new_text': 'b'}]})
+        result = self.tick()['result']
+        self.assertEqual((result['status'], result['phase']),
+                         ('NEEDS_RECONCILIATION', 'REPAIR_PROPOSAL_VALIDATION'))
+        self.assertEqual(self.calls.count('repair_builder'), 1)
+
     def test_invalid_repair_configuration_rejected(self):
         for kw in ({'repair_rounds': 3}, {'repair_rounds': 1, 'repair_builder': None}, {'repair_rounds': True}):
             with self.subTest(kw=kw), self.assertRaises(StateError):
