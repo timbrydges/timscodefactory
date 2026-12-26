@@ -1,0 +1,32 @@
+{
+  "attempt_id": "ipn-intake-tolerant-004",
+  "factory_commit": "e200a3e47ff4466e3852172868ab4609bb0ab39b",
+  "outcome": {
+    "entry_id": "ipn-intake-tolerant-004",
+    "result": {
+      "artifact_digest": "sha256:60b8034162a738273fe0c773f5558cafb26d9b111af850e473db1495eb2656c7",
+      "authoritative": false,
+      "decision_type": "escalate",
+      "release_authorized": false,
+      "status": "REPAIR_NEEDS_INPUT"
+    },
+    "status": "STOPPED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01318500",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add tolerant IPN body parsing, case-insensitive WarriorPlus fields, rejection diagnostics, and regression tests."
+    },
+    "repair_builder": {
+      "cost_usd": "0.00777900",
+      "decision_type": "escalate",
+      "state": "COMPLETED",
+      "summary": "The JVZoo regression test requires warriorplus-ipn.ts to match an unspecified approved file\u2019s exact SHA-256 hash, while this task requires changing that file. The approved file\u2019s contents are not supplied, so a compliant implementation cannot be determined safely."
+    }
+  },
+  "tests": "TESTS_FAILED",
+  "total_cost_usd": "0.02096400",
+  "uncertain_max_usd": "0"
+}

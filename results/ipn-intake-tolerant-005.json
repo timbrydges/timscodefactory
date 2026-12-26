@@ -1,0 +1,30 @@
+{
+  "attempt_id": "ipn-intake-tolerant-005",
+  "factory_commit": "e200a3e47ff4466e3852172868ab4609bb0ab39b",
+  "outcome": {
+    "entry_id": "ipn-intake-tolerant-005",
+    "result": {
+      "error_type": "StateError",
+      "phase": "REPAIR_BUILDER",
+      "status": "NEEDS_RECONCILIATION"
+    },
+    "status": "NEEDS_RECONCILIATION"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01282000",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add tolerant IPN body parsing, case-insensitive WarriorPlus fields, rejection diagnostics, and regression tests."
+    },
+    "repair_builder": {
+      "cost_usd": "0.01456600",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add tolerant IPN body parsing, case-insensitive WarriorPlus fields, rejection diagnostics, and regression tests."
+    }
+  },
+  "tests": "TESTS_FAILED",
+  "total_cost_usd": "0.02738600",
+  "uncertain_max_usd": "0"
+}
