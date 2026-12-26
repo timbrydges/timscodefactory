@@ -1,0 +1,122 @@
+{
+  "approved_by": "tim_brydges",
+  "contract_digest": "sha256:3eb380ce47cf278b91c94903da910f4f8d291497f4dcda11bb924d09a2c7693b",
+  "idea": {
+    "acceptance": [
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "page.network === \"warriorplus\" || page.network === \"jvzoo\"",
+        "type": "source_contains"
+      },
+      {
+        "path": "src/app/dashboard/bridge-page-editor.tsx",
+        "text": "Webhook (IPN) URL",
+        "type": "source_contains"
+      },
+      {
+        "path": "tests/affiliate-ui.test.mjs",
+        "text": "jvzoo",
+        "type": "source_contains"
+      }
+    ],
+    "allowed_paths": [
+      "src/app/dashboard/bridge-page-editor.tsx",
+      "tests/affiliate-ui.test.mjs"
+    ],
+    "builder_test": "tests/affiliate-ui.test.mjs",
+    "idea_id": "jvzoo-webhook-url-ui",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Show the Webhook (IPN) URL and its Copy button for JVZoo bridge pages too, so the owner can paste it into JVZoo for the live JVZoo test (today it appears only for WarriorPlus pages).",
+    "reference_paths": [
+      "src/lib/bridge-page.ts"
+    ],
+    "reference_sha256": {
+      "src/lib/bridge-page.ts": "7972dc25e35e016734e9962efc2aa98b01716fa176ab30bf6d11df987b7a959e"
+    },
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/bridge-editor-ui.acceptance.test.mjs",
+      "tests/factory-acceptance/bridge-page-editor-v3-part1.acceptance.test.mjs"
+    ],
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "In src/app/dashboard/bridge-page-editor.tsx change only the condition that shows the Webhook (IPN) URL row from page.network === \"warriorplus\" to page.network === \"warriorplus\" || page.network === \"jvzoo\". Change nothing else; use an anchored edit.",
+      "In tests/affiliate-ui.test.mjs add one test that reads src/app/dashboard/bridge-page-editor.tsx and asserts it contains page.network === \"jvzoo\". Keep every existing test."
+    ],
+    "source_file_bytes": {
+      "src/app/dashboard/bridge-page-editor.tsx": 8619,
+      "src/lib/bridge-page.ts": 1700,
+      "tests/affiliate-ui.test.mjs": 1828
+    },
+    "source_manifest_digest": "sha256:cd0dd41486029527199ffc058ebcda2d9cbce14576af2d20ca7b1a1e63b9d78f",
+    "target_commit": "cb9d1708fb5742bd1ac2df67ad62df6bca6e9cf8"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "APPROVED",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for bonus-library-jvzoo-webhook-url-ui, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/app/dashboard/bridge-page-editor.tsx contains \\\"page.network === \\\\\\\"warriorplus\\\\\\\" || page.network === \\\\\\\"jvzoo\\\\\\\"\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"page.network === \\\"warriorplus\\\" || page.network === \\\"jvzoo\\\"\"));\n});\n\ntest(\"2. src/app/dashboard/bridge-page-editor.tsx contains \\\"Webhook (IPN) URL\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"Webhook (IPN) URL\"));\n});\n\ntest(\"3. tests/affiliate-ui.test.mjs contains \\\"jvzoo\\\"\", async () => {\n  assert.ok(source(\"tests/affiliate-ui.test.mjs\").includes(\"jvzoo\"));\n});\n\ntest(\"4. src/app/dashboard/bridge-page-editor.tsx contains \\\"className=\\\"\", async () => {\n  assert.ok(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"className=\"));\n});\n\ntest(\"5. src/app/dashboard/bridge-page-editor.tsx does not contain \\\"style={{\\\"\", async () => {\n  assert.equal(source(\"src/app/dashboard/bridge-page-editor.tsx\").includes(\"style={{\"), false);\n});\n\ntest(\"6. src/lib/bridge-page.ts matches the approved reference file\", async () => {\n  assert.equal(createHash('sha256').update(readFileSync(new URL('../../' + \"src/lib/bridge-page.ts\", import.meta.url))).digest('hex'), \"7972dc25e35e016734e9962efc2aa98b01716fa176ab30bf6d11df987b7a959e\");\n});\n",
+        "path": "tests/factory-acceptance/jvzoo-webhook-url-ui.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "src/app/dashboard/bridge-page-editor.tsx",
+      "tests/affiliate-ui.test.mjs",
+      "src/lib/bridge-page.ts"
+    ],
+    "builder_test_path": "tests/affiliate-ui.test.mjs",
+    "constraints": [
+      "No schema migrations",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "jvzoo-webhook-url-ui",
+    "model": "gpt-6.1-terra",
+    "objective": "Show the Webhook (IPN) URL and its Copy button for JVZoo bridge pages too, so the owner can paste it into JVZoo for the live JVZoo test (today it appears only for WarriorPlus pages).",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "reference_paths": [
+      "src/lib/bridge-page.ts"
+    ],
+    "regression_acceptance_tests": [
+      "tests/factory-acceptance/bridge-editor-ui.acceptance.test.mjs",
+      "tests/factory-acceptance/bridge-page-editor-v3-part1.acceptance.test.mjs"
+    ],
+    "release_authorized": false,
+    "repository": "timbrydges/bonus-library",
+    "requirements": [
+      "In src/app/dashboard/bridge-page-editor.tsx change only the condition that shows the Webhook (IPN) URL row from page.network === \"warriorplus\" to page.network === \"warriorplus\" || page.network === \"jvzoo\". Change nothing else; use an anchored edit.",
+      "In tests/affiliate-ui.test.mjs add one test that reads src/app/dashboard/bridge-page-editor.tsx and asserts it contains page.network === \"jvzoo\". Keep every existing test.",
+      "Reference only, shown so the code can match them; do not change: src/lib/bridge-page.ts.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Use the existing design system in src/app/globals.css: colours only through its tokens (var(--ink), --muted, --paper, --card, --line, --accent, --accent-dark, --danger); no other hard-coded colours.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Forms use className=\"form\": every input, select and textarea has a visible label above it, full width; helper text in <small>; status text in className=\"form-message\"; errors in className=\"error\". Never use placeholder text instead of a label.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): One primary button per form (the default button style); other actions use className=\"secondary\".",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Group each feature in its own section with an <h2> heading and one short muted sentence saying what it is for; lists use className=\"draft-list\" rows; empty states use className=\"empty\" with a helpful sentence.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): No inline style attributes. New styles go in a .css file in allowed_paths, imported by the component, using the tokens above; spacing and radii match globals.css (.7rem radius, .7rem-1rem gaps).",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Responsive: one column under 720px wide and no horizontal scrolling at 360px.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Read-only values the owner copies (URLs, tokens) are shown in a monospace read-only field with a Copy button.",
+      "UI design standard bonus-library-ui-v1 (the reviewer rejects UI that misses any rule): Professional copy: sentence-case labels, plain words, no developer jargon or raw identifiers shown to users.",
+      "Write regression tests in tests/affiliate-ui.test.mjs; the Factory-owned tests in tests/factory-acceptance/jvzoo-webhook-url-ui.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {
+      "src/app/dashboard/bridge-page-editor.tsx": 8619,
+      "src/lib/bridge-page.ts": 1700,
+      "tests/affiliate-ui.test.mjs": 1828
+    },
+    "source_manifest_digest": "sha256:cd0dd41486029527199ffc058ebcda2d9cbce14576af2d20ca7b1a1e63b9d78f",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "cb9d1708fb5742bd1ac2df67ad62df6bca6e9cf8",
+    "task_id": "bonus-library-jvzoo-webhook-url-ui"
+  }
+}
