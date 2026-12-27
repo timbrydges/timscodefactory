@@ -1,0 +1,138 @@
+"""Planner: owner idea comment -> one capped drafting call -> PENDING_APPROVAL task. No network."""
+from datetime import datetime, timezone
+from decimal import Decimal
+import importlib.util
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'src'))
+sys.path.insert(0, str(ROOT / 'scripts'))
+spec = importlib.util.spec_from_file_location('planner', ROOT / 'scripts' / 'planner.py')
+planner = importlib.util.module_from_spec(spec); spec.loader.exec_module(planner)
+from factory_runtime.repository_snapshot import RepositorySnapshot, RepositoryFile  # noqa: E402
+
+NOW = datetime(2026, 12, 27, 12, tzinfo=timezone.utc)
+
+
+def event(body, user_id=214414801, repo='timbrydges/timscodefactory', action='created'):
+    return {'action': action, 'repository': {'full_name': repo},
+            'comment': {'body': body, 'user': {'id': user_id, 'type': 'User'}}}
+
+
+def idea(**changes):
+    value = {'idea_id': 'word-lengths', 'repository': 'timbrydges/factory-test-app',
+             'target_commit': 'a' * 40, 'source_manifest_digest': 'sha256:' + 'b' * 64,
+             'objective': 'Add wordLengths(text)', 'requirements': ['Export wordLengths from src/text.mjs'],
+             'allowed_paths': ['src/text.mjs', 'tests/word-lengths.test.mjs'],
+             'builder_test': 'tests/word-lengths.test.mjs', 'model': 'gpt-6.1-terra',
+             'acceptance': [{'type': 'exports', 'module': 'src/text.mjs', 'names': ['wordLengths']}]}
+    value.update(changes)
+    return value
+
+
+class Git:
+    def __init__(self, push_fails=False):
+        self.calls, self.push_fails = [], push_fails
+
+    def __call__(self, args, **kw):
+        import subprocess
+        self.calls.append(args)
+        if self.push_fails and 'push' in args:
+            raise subprocess.CalledProcessError(1, args)
+        changed = 'diff' in args  # The staged ledger always differs, so persist commits and pushes.
+        return subprocess.CompletedProcess(args, 1 if changed else 0, stdout='', stderr='')
+
+
+class ParseTests(unittest.TestCase):
+    def test_owner_idea_names_its_project(self):
+        project, request = planner.request_from_event(event('Idea for factory-test-app:  count  word lengths '))
+        self.assertEqual((project['name'], request), ('factory-test-app', 'count word lengths'))
+        project, _ = planner.request_from_event(event('Idea: a dark mode toggle'))
+        self.assertEqual(project['name'], 'bonus-library')
+
+    def test_only_the_owners_new_comment_in_this_repository(self):
+        for bad in (event('Idea: x', user_id=1), event('Idea: x', repo='someone/else'),
+                    event('Idea: x', action='edited'), event('Please add x'), event('Idea for nobody-app: x'),
+                    event('Idea: ' + 'x' * 3000)):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                planner.request_from_event(bad)
+
+
+class PlanTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        base = Path(self.tmp.name)
+        self.state, self.root, self.intake = base / 'state', base / 'root', base / 'intake'
+        self.state.mkdir(); self.intake.mkdir()
+        self.calls = []
+        self.snapshot = RepositorySnapshot('timbrydges/factory-test-app', 'a' * 40,
+                                           (RepositoryFile('src/text.mjs', b'export {};\n', False),))
+
+    def draft(self, request, snapshot, activation):
+        # The reservation must already be durable when the paid call is made.
+        self.calls.append(json.loads((self.state / 'unattended-ledger.json').read_text()))
+        return idea(), Decimal('0.004')
+
+    def go(self, body='Idea for factory-test-app: word lengths', control=None, git=None, draft=None):
+        return planner.plan(event(body), clone='unused', state_dir=self.state, runner_root=self.root,
+                            control=control, now=NOW, draft=draft or self.draft, snapshot=self.snapshot,
+                            git=git or Git(), intake=self.intake)
+
+    def test_drafts_a_pending_task_after_reserving_the_cap(self):
+        result = self.go()
+        self.assertEqual(result['status'], 'DRAFTED')
+        self.assertEqual(result['task'], 'factory-test-app-word-lengths')
+        self.assertTrue(result['approval_phrase'].startswith('Approve task factory-test-app-word-lengths '))
+        self.assertEqual(self.calls, [{'2026-12-27': '0.25'}])
+        ledger = json.loads((self.state / 'unattended-ledger.json').read_text())
+        self.assertEqual(Decimal(ledger['2026-12-27']), Decimal('0.004'))
+        record = json.loads((self.intake / 'factory-test-app-word-lengths.json').read_text())
+        self.assertEqual(record['status'], 'PENDING_APPROVAL')
+        self.assertIn('owner_request', json.loads((self.intake / 'ideas' / 'factory-test-app-word-lengths.json').read_text()))
+        body = planner.pull_request_body(result, 'https://example/comment')
+        self.assertIn(result['approval_phrase'], body)
+
+    def test_a_repeated_idea_gets_a_new_task_id(self):
+        self.go()
+        self.assertEqual(self.go()['task'], 'factory-test-app-word-lengths-2')
+
+    def test_paused_over_budget_or_failed_reservation_calls_nothing(self):
+        control = Path(self.tmp.name) / 'control.json'
+        control.write_text(json.dumps({'kind': 'factory_owner_control_v1', 'paused': True}))
+        self.assertEqual(self.go(control=control)['status'], 'PAUSED')
+        (self.state / 'unattended-ledger.json').write_text(json.dumps({'2026-12-27': '5.90'}))
+        self.assertEqual(self.go()['status'], 'BUDGET_REACHED')
+        (self.state / 'unattended-ledger.json').write_text('{}')
+        import subprocess
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.go(git=Git(push_fails=True))
+        self.assertEqual(self.calls, [])
+
+    def test_a_failed_call_keeps_its_reservation_and_drafts_nothing(self):
+        def broken(*args):
+            raise RuntimeError('provider timeout')
+        result = self.go(draft=broken)
+        self.assertEqual(result['status'], 'DRAFT_FAILED')
+        self.assertEqual(json.loads((self.state / 'unattended-ledger.json').read_text()), {'2026-12-27': '0.25'})
+        self.assertEqual(list(self.intake.glob('*.json')), [])
+
+    def test_an_unsafe_draft_is_rejected(self):
+        bad = lambda *a: (idea(allowed_paths=['tests/factory-acceptance/x.test.mjs']), Decimal('0.01'))
+        with self.assertRaises(ValueError):
+            self.go(draft=bad)
+        self.assertEqual(list(self.intake.glob('*.json')), [])
+
+    def test_workflow_is_owner_only_and_never_approves_or_merges(self):
+        text = (ROOT / '.github' / 'workflows' / 'factory-planner.yml').read_text()
+        self.assertIn('github.event.comment.user.id == 214414801', text)
+        self.assertIn('factory-drafts/$GITHUB_RUN_ID', text)
+        for forbidden in ('/merge', 'Approve task', 'release_bonus_library', 'auto_merge'):
+            self.assertNotIn(forbidden, text)
+
+
+if __name__ == '__main__':
+    unittest.main()

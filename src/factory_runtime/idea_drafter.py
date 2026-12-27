@@ -20,7 +20,11 @@ def drafting_turn(request, snapshot):
     if type(request) is not str or not request.strip() or len(request) > MAX_REQUEST_CHARS:
         raise StateError(f'a feature request of 1-{MAX_REQUEST_CHARS} characters is required')
     files = sorted((f.path, len(f.content)) for f in snapshot.files if f.path.startswith(LISTED_PREFIXES))
+    from . import projects
+    profile = projects.by_repository(snapshot.repository)['check_profile']
     return {'kind': 'factory_idea_drafting_v1', 'request': request, 'repository': snapshot.repository,
+            # Modules the generated acceptance tests can import under this project's check profile.
+            'behavior_modules': projects.BEHAVIOR_HINT[profile],
             'files': [{'path': p, 'bytes': n} for p, n in files[:MAX_LISTED_FILES]],
             'files_truncated': len(files) > MAX_LISTED_FILES}
 

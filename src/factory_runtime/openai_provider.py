@@ -341,9 +341,9 @@ def _instructions(workload="ci_repair") -> str:
             "tests/<name>.test.mjs path that is also in allowed_paths. idea_id is 3-63 lowercase letters, "
             "digits or hyphens. Requirements are precise, testable sentences naming files, exports and exact "
             "strings. Acceptance criteria must be machine-verifiable: exports and returns only for an allowed "
-            "src/lib/*.ts module (returns gives args_json as a JSON array and expect_json as JSON), "
-            "source_contains or source_excludes only for allowed paths. Prefer a pure src/lib helper plus "
-            "minimal wiring. You cannot approve, run or spend; the owner reviews the draft."
+            "module matching the turn's behavior_modules pattern (returns gives args_json as a JSON array and "
+            "expect_json as JSON), source_contains or source_excludes only for allowed paths. Prefer a pure "
+            "helper module plus minimal wiring. You cannot approve, run or spend; the owner reviews the draft."
         )
     if workload == "task_review":
         return (
