@@ -46,6 +46,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 import unattended_runner as unattended  # noqa: E402
+from factory_runtime import projects  # noqa: E402
 
 ACTIVATION = ROOT / 'factory' / 'runner' / 'cloud-activation.json'
 STATE_BRANCH = 'factory-runner-state'
@@ -85,7 +86,7 @@ def read_cloud_activation(path, now):
     if type(reconciled) is not list or any(type(a) is not str or not RESULT.fullmatch(a + '.json') for a in reconciled):
         raise ValueError('reconciled must list attempt ids')
     retired = record.get('retired', [])
-    if type(retired) is not list or any(type(t) is not str or not re.fullmatch(r'bonus-library-[a-z0-9-]{1,80}', t)
+    if type(retired) is not list or any(type(t) is not str or not re.fullmatch(projects.task_pattern(), t)
                                         for t in retired):
         raise ValueError('retired must list task ids')
     if type(record.get('auto_merge', False)) is not bool:
@@ -129,7 +130,7 @@ def approval_time(task, run=subprocess.run):
 def delivered(task, heads, bonus_main):
     """A published approved attempt branch exists, or the acceptance test is on main."""
     from factory_runtime.task_intake import acceptance_path
-    prefix = re.escape(task.removeprefix('bonus-library-'))
+    prefix = re.escape(projects.attempt_prefix(task))
     branch = re.compile(rf'refs/heads/factory/{prefix}-[0-9]{{3}}')
     return any(branch.fullmatch(h) for h in heads) or (Path(bonus_main) / acceptance_path(task)).is_file()
 
@@ -146,7 +147,7 @@ def unresolved(task, results, reconciled=()):
     An uncertain outcome is never retried automatically: the owner reviews it and
     lists the attempt under ``reconciled`` in the activation record.
     """
-    prefix = re.escape(task.removeprefix('bonus-library-'))
+    prefix = re.escape(projects.attempt_prefix(task))
     return [attempt for attempt, status in results.items()
             if re.fullmatch(rf'{prefix}-[0-9]{{3}}', attempt) and status not in DEFINITE
             and attempt not in reconciled]
@@ -217,7 +218,7 @@ class StateBranch:
         """{task: marker} for batches that started but never returned (a crashed worker)."""
         found = {}
         folder = self.state / INFLIGHT
-        for path in sorted(folder.glob('bonus-library-*.json')) if folder.is_dir() else ():
+        for path in sorted(folder.glob('*.json')) if folder.is_dir() else ():
             try:
                 marker = json.loads(path.read_text())
                 found[path.stem] = marker if RESULT.fullmatch(str(marker.get('first_attempt')) + '.json') else {}
@@ -234,7 +235,7 @@ class StateBranch:
         spec = importlib.util.spec_from_file_location('run_owner_attempt', ROOT / 'scripts' / 'run_owner_attempt.py')
         owner = importlib.util.module_from_spec(spec); spec.loader.exec_module(owner)
         first = owner.next_attempt_id(self.root / 'dev-attempts', self.root / 'dev-inputs',
-                                      task.removeprefix('bonus-library-'))
+                                      projects.attempt_prefix(task))
         path.parent.mkdir(exist_ok=True)
         path.write_text(json.dumps({'task': task, 'first_attempt': first, 'worker': self.worker,
                                     'started_at': (now or datetime.now(timezone.utc)).isoformat(timespec='seconds')},
@@ -265,7 +266,7 @@ def reserve(root, attempt):
     (Path(root) / 'dev-inputs' / attempt).mkdir(parents=True, exist_ok=True)
 
 
-def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subprocess.run,
+def run(runner_root, state_dir, mains, *, now=None, env=None, git=subprocess.run,
         approved=None, run_once=None, dry=False, control=None, state_branch=STATE_BRANCH):
     """One cloud run; with ``dry`` only reports which tasks would run (no keys, no spend)."""
     now = now or datetime.now(timezone.utc)
@@ -285,14 +286,22 @@ def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subproces
     today_cap = min(Decimal(activation['max_usd_per_day']), month_left)
     if today_cap <= 0:
         return {'status': 'MONTH_BUDGET_REACHED', 'model_calls': 0}
-    heads = remote_heads(bonus_main, git)
-    for head in heads:
+    # One clone of main per registered project (a bare path means bonus-library).
+    mains = {SOURCE_REPOSITORY: mains} if isinstance(mains, (str, Path)) else dict(mains or {})
+    heads = {repository: remote_heads(folder, git) for repository, folder in mains.items()}
+    for head in (h for found in heads.values() for h in found):
         reserve(root, head.removeprefix('refs/heads/factory/'))
+
+    def is_delivered(task):
+        repository = projects.split_task(task)[0]['repository']
+        if repository not in mains:
+            return True  # No clone of its project this run: never build it blind.
+        return delivered(task, heads[repository], mains[repository])
     results, interrupted = state.results(), state.interrupted()
     approved = unattended.approved_tasks() if approved is None else approved
     tasks = eligible_tasks(
         activation, approved=approved, results=results, interrupted=interrupted,
-        approved_at=lambda t: approval_time(t, git), is_delivered=lambda t: delivered(t, heads, bonus_main))
+        approved_at=lambda t: approval_time(t, git), is_delivered=is_delivered)
     if not tasks:
         retired = set(activation.get('retired', []))
         waiting = sorted({*(a for t in approved if t not in retired
@@ -308,7 +317,15 @@ def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subproces
                                              in_flight=lambda task, active: state.mark(task, active, now))
 
 
-def write_source_config(runner_root, key_path, attempt_parent, env=None):
+def write_source_configs(runner_root, key_path, attempt_parent, env=None):
+    """One private source fetch configuration per registered project (same app, own repository)."""
+    written = []
+    for record in projects.all_projects().values():
+        written.append(write_source_config(runner_root, key_path, attempt_parent, env, project=record))
+    return written
+
+
+def write_source_config(runner_root, key_path, attempt_parent, env=None, project=None):
     from factory_runtime.private_source_composition import read_private_source_configuration
     env = os.environ if env is None else env
     fingerprint = subprocess.run(['openssl', 'rsa', '-in', str(key_path), '-pubout', '-outform', 'DER'],
@@ -316,13 +333,16 @@ def write_source_config(runner_root, key_path, attempt_parent, env=None):
     import base64
     config = {
         'schema': 1, 'app_client_id': env['FACTORY_SOURCE_APP_CLIENT_ID'].strip(),
-        'installation_id': int(env.get('FACTORY_SOURCE_INSTALLATION_ID') or DEFAULT_INSTALLATION_ID),
-        'repository': SOURCE_REPOSITORY, 'repository_id': SOURCE_REPOSITORY_ID,
+        'installation_id': (project['installation_id'] if project else
+                            int(env.get('FACTORY_SOURCE_INSTALLATION_ID') or DEFAULT_INSTALLATION_ID)),
+        'repository': project['repository'] if project else SOURCE_REPOSITORY,
+        'repository_id': project['repository_id'] if project else SOURCE_REPOSITORY_ID,
         'git_executable': shutil.which('git'), 'signer_executable': shutil.which('openssl'),
         'key_path': str(Path(key_path).resolve()),
         'public_fingerprint': 'SHA256:' + base64.b64encode(hashlib.sha256(fingerprint).digest()).decode(),
         'attempt_parent': str(Path(attempt_parent).resolve())}
-    path = Path(runner_root) / 'bonus-source-fetch.json'
+    name = project['name'] if project else 'bonus-library'
+    path = Path(runner_root) / projects.source_config_name(f'{name}-x')
     path.write_text(json.dumps(config, indent=2))
     read_private_source_configuration(path, 'sha256:' + hashlib.sha256(path.read_bytes()).hexdigest(),
                                       owner_authorized=True)
@@ -336,14 +356,20 @@ def main(argv=None):
     parser.add_argument('--key-path')
     parser.add_argument('--attempt-parent')
     parser.add_argument('--state-dir')
-    parser.add_argument('--bonus-main')
+    parser.add_argument('--bonus-main', help='clone of bonus-library main (same as --main timbrydges/bonus-library=DIR)')
+    parser.add_argument('--main', action='append', default=[],
+                        help="clone of a registered project's main: owner/name=DIR; repeatable")
     parser.add_argument('--control', help='control.json from the factory-owner-controls branch, if any')
     args = parser.parse_args(argv)
     if args.command == 'source-config':
-        write_source_config(args.runner_root, args.key_path, args.attempt_parent)
-        print('bonus-source-fetch.json written')
+        for path in write_source_configs(args.runner_root, args.key_path, args.attempt_parent):
+            print(f'{path.name} written')
         return 0
-    result = run(args.runner_root, args.state_dir, args.bonus_main, dry=args.command == 'plan',
+    mains = {}
+    for value in ([f'{SOURCE_REPOSITORY}={args.bonus_main}'] if args.bonus_main else []) + args.main:
+        repository, _, folder = value.partition('=')
+        mains[projects.by_repository(repository)['repository']] = folder
+    result = run(args.runner_root, args.state_dir, mains, dry=args.command == 'plan',
                  control=args.control)
     print(json.dumps(result, indent=2))
     if args.command == 'plan' and os.environ.get('GITHUB_OUTPUT'):

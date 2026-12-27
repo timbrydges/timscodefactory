@@ -121,6 +121,7 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(result['url'], 'https://github.com/timbrydges/bonus-library/pull/99')
         [call] = calls
         self.assertEqual((call['head'], call['title']), ('factory/pagination-005', 'Browse older items'))
+        self.assertEqual(call['repository'], 'timbrydges/bonus-library')
         self.assertIn('Factory-Total-USD:', call['body'])
         self.assertIn('The Factory never deploys.', call['body'])
         def broken(**kwargs): raise OSError('offline')

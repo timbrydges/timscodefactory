@@ -22,7 +22,8 @@ PROJECTS = ROOT/'factory'/'projects'
 LESSONS = ROOT/'factory'/'lessons.json'
 LESSON_AUDIENCES = ('builder', 'reviewer')
 TASK = PROJECTS/'bonus-library-pagination'/'task.json'
-TASK_NAME = re.compile(r'bonus-library-[a-z0-9-]{1,40}')
+from factory_runtime import projects  # noqa: E402
+TASK_NAME = re.compile(projects.task_pattern(short=r'[a-z0-9-]{1,40}'))
 
 
 def contract_with_lessons(task_bytes, lessons_path=LESSONS):

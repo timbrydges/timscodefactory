@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'src'))
 from factory_state.scope import canonical
 from factory_runtime.worker import digest
+from factory_runtime import projects
 
 ATTEMPT = re.compile(r'[a-z0-9][a-z0-9-]{0,62}')
 REPOSITORY = 'timbrydges/bonus-library'
@@ -52,7 +53,11 @@ def verify_artifact(raw, *, expected_artifact_digest=None):
     proposal = artifact.get('proposal')
     if packet.get('candidate_decision_digest') != digest(canonical(proposal)):
         raise ValueError('approved packet does not bind the final proposal')
-    if (packet.get('repository') != REPOSITORY
+    try:
+        registered = projects.by_repository(packet.get('repository'))['repository']
+    except (ValueError, TypeError):
+        registered = None
+    if (packet.get('repository') != registered
             or not re.fullmatch(r'[0-9a-f]{40}', str(packet.get('target_commit')))):
         raise ValueError('approved packet names an unexpected repository or commit')
     changes = packet.get('changes')
@@ -114,9 +119,10 @@ def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=
             raise ValueError('recorded run did not complete with an approval')
     packet = verify_artifact(raw, expected_artifact_digest=expected)
     branch = f'factory/{attempt_id}'
-    clone = Path(workdir)/'bonus-library'
+    repository = packet['repository']
+    clone = Path(workdir)/repository.split('/')[1]
     git = git_factory(Path(workdir))
-    git('clone', '--quiet', '--no-checkout', f'https://github.com/{REPOSITORY}.git', str(clone))
+    git('clone', '--quiet', '--no-checkout', f'https://github.com/{repository}.git', str(clone))
     git = git_factory(clone)
     if git('ls-remote', '--heads', 'origin', branch, capture=True).strip():
         raise ValueError(f'branch {branch} already exists; nothing was pushed')
@@ -161,7 +167,7 @@ def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=
                f"Factory-Total-USD: {total}")
     git('commit', '--quiet', '-m', message)
     git('push', '--quiet', 'origin', f'HEAD:refs/heads/{branch}')
-    url = f'https://github.com/{REPOSITORY}/compare/{packet["target_commit"][:12]}...{branch}?expand=1'
+    url = f'https://github.com/{repository}/compare/{packet["target_commit"][:12]}...{branch}?expand=1'
     out(f'Pushed branch {branch} with {len(packet["changes"])} approved file(s).')
     pr_url = None
     if open_pr is not None:
@@ -169,7 +175,7 @@ def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=
                 "If the owner enabled auto-merge it is merged once CI is green and every gate holds; "
                 "otherwise review it and decide whether to merge. The Factory never deploys.")
         try:
-            pr_url = open_pr(title=packet['specification'].get('objective', 'Factory change')[:200],
+            pr_url = open_pr(repository=repository, title=packet['specification'].get('objective', 'Factory change')[:200],
                              head=branch, body=body)
         except Exception:
             pr_url = None  # The branch is pushed; the compare link still works.
@@ -181,7 +187,7 @@ def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=
     return {'status': 'PUSHED', 'branch': branch, 'url': url, 'artifact_digest': digest(raw)}
 
 
-def github_pull_request(*, title, head, body, runner=subprocess.run, urlopen=None):
+def github_pull_request(*, title, head, body, repository=REPOSITORY, runner=subprocess.run, urlopen=None):
     """Open a pull request with the owner's own GitHub login from Git's credential helper.
 
     The token stays in memory for this one request and is never printed or stored.
@@ -193,14 +199,14 @@ def github_pull_request(*, title, head, body, runner=subprocess.run, urlopen=Non
     token = dict(line.split('=', 1) for line in filled.stdout.splitlines() if '=' in line).get('password')
     if filled.returncode != 0 or not token:
         return None
-    request = urllib.request.Request(f'https://api.github.com/repos/{REPOSITORY}/pulls', method='POST',
+    request = urllib.request.Request(f'https://api.github.com/repos/{repository}/pulls', method='POST',
         data=json.dumps({'title': title, 'head': head, 'base': 'main', 'body': body}).encode(),
         headers={'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json',
                  'Content-Type': 'application/json', 'User-Agent': 'tims-software-factory'})
     token = None
     with (urlopen or urllib.request.urlopen)(request, timeout=60) as response:
         url = json.loads(response.read(1_000_000)).get('html_url')
-    return url if isinstance(url, str) and url.startswith(f'https://github.com/{REPOSITORY}/pull/') else None
+    return url if isinstance(url, str) and url.startswith(f'https://github.com/{repository}/pull/') else None
 
 
 def main(argv=None, git_factory=Git):

@@ -77,6 +77,7 @@ class AutoMergeTests(unittest.TestCase):
         (self.state / 'results' / 'new-task-001.json').write_text(json.dumps(value))
 
     def go(self, github, **kw):
+        kw.setdefault('repositories', ['timbrydges/bonus-library'])
         return am.run(github, state_dir=self.state, activation=self.activation,
                       control=kw.pop('control', {'paused': False}), sleep=lambda s: None, **kw)
 
@@ -147,7 +148,7 @@ class AutoMergeTests(unittest.TestCase):
             sleeps.append(seconds)
             github.runs = [{'name': 'build', 'status': 'completed', 'conclusion': 'success'}]
         report = am.run(github, state_dir=self.state, activation=self.activation, control={'paused': False},
-                        wait=600, sleep=sleep)
+                        wait=600, sleep=sleep, repositories=['timbrydges/bonus-library'])
         self.assertEqual(sleeps, [60])
         self.assertEqual(report['pull_requests'][0]['verdict'], 'MERGED')
 
@@ -161,6 +162,32 @@ class AutoMergeTests(unittest.TestCase):
         self.assertEqual(self.merged(github), [])
         self.activation = {'auto_merge': True, 'retired': ['bonus-library-new-task']}
         self.assertEqual(self.go(FakeGitHub())['pull_requests'][0]['reason'], 'task is retired')
+
+    def test_every_registered_project_is_checked_with_its_own_repository(self):
+        (self.state / 'results' / 'factory-test-app-word-count-001.json').write_text(json.dumps(result()))
+        test_app = FakeGitHub(pulls=[pr(ref='factory/factory-test-app-word-count-001',
+                                        head={'ref': 'factory/factory-test-app-word-count-001', 'sha': SHA,
+                                              'repo': {'full_name': 'timbrydges/factory-test-app'}})])
+        bonus = FakeGitHub(pulls=[])
+        class Router:
+            def for_repository(self, repository):
+                return {'timbrydges/bonus-library': bonus, 'timbrydges/factory-test-app': test_app}[repository]
+        report = am.run(Router(), state_dir=self.state, activation=self.activation, control={'paused': False},
+                        sleep=lambda s: None)
+        [entry] = report['pull_requests']
+        self.assertEqual((entry['repository'], entry['verdict']), ('timbrydges/factory-test-app', 'MERGED'))
+        self.assertEqual(len(self.merged(test_app)), 1)
+
+    def test_an_attempt_is_never_merged_into_another_project(self):
+        github = FakeGitHub(pulls=[pr(ref='factory/new-task-001')])
+        report = self.go(github, repositories=['timbrydges/factory-test-app'])
+        self.assertIn(report['pull_requests'][0]['reason'], ('not from the project repository into main',
+                                                             'attempt belongs to another project'))
+        github = FakeGitHub(pulls=[pr(head={'ref': 'factory/new-task-001', 'sha': SHA,
+                                            'repo': {'full_name': 'timbrydges/factory-test-app'}})])
+        report = self.go(github, repositories=['timbrydges/factory-test-app'])
+        self.assertEqual(report['pull_requests'][0]['reason'], 'attempt belongs to another project')
+        self.assertEqual(self.merged(github), [])
 
     def test_refused_or_unmergeable_merge_is_held(self):
         self.assertEqual(self.go(FakeGitHub(mergeable=False))['pull_requests'][0]['verdict'], 'HOLD')

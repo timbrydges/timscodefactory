@@ -15,6 +15,10 @@ import tempfile
 REPOSITORY = 'https://github.com/timbrydges/bonus-library.git'
 PINNED_COMMIT = 'ef88df95bc3f046d080af51e3654d2259759072b'
 PINNED_BASE = 'node@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da'
+# node-test profile: a dependency-free project needs only Node (and an empty /deps).
+NODE_DOCKERFILE = """FROM {base}
+RUN mkdir -p /deps/node_modules
+"""
 DOCKERFILE = """FROM {base}
 WORKDIR /deps
 COPY package.json package-lock.json ./
@@ -47,16 +51,35 @@ def build(*, commit, base, workdir, runner=run, out=print):
     return {'tag': tag, 'image_id': image_id}
 
 
+def build_node(*, base, workdir, runner=run, out=print):
+    if not re.fullmatch(r'[^\s@]+@sha256:[0-9a-f]{64}', base):
+        raise ValueError('digest-pinned base image required')
+    context = Path(workdir)/'context'
+    context.mkdir()
+    (context/'Dockerfile').write_text(NODE_DOCKERFILE.format(base=base), encoding='utf-8')
+    tag = f"factory-node-checks:{base.split(':')[1][:12]}"
+    runner(['docker', 'build', '--pull=false', '-t', tag, str(context)])
+    image_id = runner(['docker', 'image', 'inspect', tag, '--format', '{{.Id}}']).strip()
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}', image_id):
+        raise ValueError('Docker did not report a content-addressed image ID')
+    out(f'Built {tag} = {image_id}')
+    return {'tag': tag, 'image_id': image_id}
+
+
 def main(argv=None, runner=run):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--owner-authorized', action='store_true')
     parser.add_argument('--commit', default=PINNED_COMMIT)
     parser.add_argument('--base', default=PINNED_BASE)
+    parser.add_argument('--profile', choices=('nextjs-typescript', 'node-test'), default='nextjs-typescript')
     args = parser.parse_args(argv)
     if not args.owner_authorized:
         parser.error('explicit owner authorization required')
     with tempfile.TemporaryDirectory(prefix='factory-image-') as workdir:
-        build(commit=args.commit, base=args.base, workdir=workdir, runner=runner)
+        if args.profile == 'node-test':
+            build_node(base=args.base, workdir=workdir, runner=runner)
+        else:
+            build(commit=args.commit, base=args.base, workdir=workdir, runner=runner)
     return 0
 
 

@@ -1,4 +1,4 @@
-"""Merge fully gated Factory pull requests into bonus-library main. Never releases.
+"""Merge fully gated Factory pull requests into each registered project's main. Never releases.
 
   python scripts/auto_merge.py --state-dir DIR --control FILE [--wait SECONDS]
 
@@ -7,7 +7,8 @@ Factory is not paused. Reads BONUS_LIBRARY_TOKEN from the environment. A pull
 request is merged (squash, pinned to its exact head commit) only when every gate
 holds:
 
-  - it is an open, non-draft PR from bonus-library's own factory/<attempt> branch into main;
+  - it is an open, non-draft PR from a registered project's own factory/<attempt> branch into
+    its main, and the attempt belongs to that project;
   - the attempt's result on the state branch is a completed, accepted review with
     reviewer APPROVE, QA APPROVE when QA ran, passing tests and no uncertain cost;
   - the PR is exactly the one commit the Factory published, bound to that result's
@@ -34,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 import cloud_runner  # noqa: E402
+from factory_runtime import projects  # noqa: E402
 
 REPOSITORY = cloud_runner.SOURCE_REPOSITORY
 BRANCH = re.compile(r'factory/([a-z0-9-]{1,80}-[0-9]{3})')
@@ -42,12 +44,16 @@ PENDING, READY, HOLD = 'PENDING', 'READY', 'HOLD'
 
 
 class GitHub:
-    def __init__(self, token, urlopen=urllib.request.urlopen):
-        self.token, self.urlopen = token, urlopen
+    """REST client for one repository (``for_repository`` gives another with the same token)."""
+    def __init__(self, token, urlopen=urllib.request.urlopen, repository=REPOSITORY):
+        self.token, self.urlopen, self.repository = token, urlopen, repository
+
+    def for_repository(self, repository):
+        return GitHub(self.token, self.urlopen, repository)
 
     def __call__(self, method, path, body=None):
         request = urllib.request.Request(
-            f'https://api.github.com/repos/{REPOSITORY}/{path}', method=method,
+            f'https://api.github.com/repos/{self.repository}/{path}', method=method,
             data=json.dumps(body).encode() if body is not None else None,
             headers={'Authorization': f'Bearer {self.token}', 'Accept': 'application/vnd.github+json',
                      'Content-Type': 'application/json', 'User-Agent': 'tims-software-factory'})
@@ -107,15 +113,15 @@ def checks_gate(github, sha):
     return READY, ''
 
 
-def evaluate(github, pr, state_dir, retired=()):
-    """(verdict, reason, attempt) for one open pull request."""
+def evaluate(github, pr, state_dir, retired=(), repository=REPOSITORY):
+    """(verdict, reason, attempt) for one open pull request on a registered repository."""
     head = pr.get('head') or {}
     match = BRANCH.fullmatch(str(head.get('ref', '')))
     if not match:
         return None, 'not a Factory branch', None
     attempt = match.group(1)
-    if (head.get('repo') or {}).get('full_name') != REPOSITORY or (pr.get('base') or {}).get('ref') != 'main':
-        return HOLD, 'not from bonus-library into main', attempt
+    if (head.get('repo') or {}).get('full_name') != repository or (pr.get('base') or {}).get('ref') != 'main':
+        return HOLD, 'not from the project repository into main', attempt
     if pr.get('draft'):
         return HOLD, 'draft pull request', attempt
     path = Path(state_dir) / 'results' / f'{attempt}.json'
@@ -123,7 +129,13 @@ def evaluate(github, pr, state_dir, retired=()):
         result = json.loads(path.read_text())
     except (OSError, ValueError):
         result = None
-    task = 'bonus-library-' + attempt.rsplit('-', 1)[0]
+    try:
+        task = projects.task_of_attempt(attempt)
+        owner = projects.split_task(task)[0]['repository']
+    except ValueError:
+        return HOLD, 'attempt belongs to no registered project', attempt
+    if owner != repository:
+        return HOLD, 'attempt belongs to another project', attempt
     if task in retired:
         return HOLD, 'task is retired', attempt
     reason = result_gate(result)
@@ -151,42 +163,58 @@ def evaluate(github, pr, state_dir, retired=()):
     return READY, '', attempt
 
 
-def run(github, *, state_dir, activation, control, wait=0, sleep=time.sleep, now=None):
+def run(github, *, state_dir, activation, control, wait=0, sleep=time.sleep, now=None, repositories=None):
     if activation is None or not activation.get('auto_merge'):
         return {'status': 'OFF', 'reason': 'auto_merge is not enabled in the activation record'}
     if control is None or control.get('paused') is not False:
         return {'status': 'PAUSED', 'reason': 'the Factory is paused (or its control record is unreadable)'}
     retired = set(activation.get('retired', []))
     deadline = time.monotonic() + wait
+    if repositories is None:
+        repositories = [p['repository'] for p in projects.all_projects().values()]
     while True:
-        code, pulls = github('GET', 'pulls?state=open&per_page=100')
-        if code != 200 or not isinstance(pulls, list):
-            return {'status': 'ERROR', 'reason': f'could not list pull requests (HTTP {code})'}
-        report, waiting = [], False
-        for pr in pulls:
-            verdict, reason, attempt = evaluate(github, pr, state_dir, retired)
-            if verdict is None:
+        report, waiting, errors = [], False, []
+        for repository in repositories:
+            client = github.for_repository(repository) if hasattr(github, 'for_repository') else github
+            code, pulls = client('GET', 'pulls?state=open&per_page=100')
+            if code != 200 or not isinstance(pulls, list):
+                errors.append(f'{repository}: could not list pull requests (HTTP {code})')
                 continue
-            entry = {'pr': pr['number'], 'attempt': attempt, 'verdict': verdict, 'reason': reason}
-            if verdict == READY:
-                code, body = github('PUT', f"pulls/{pr['number']}/merge",
-                                    {'sha': pr['head']['sha'], 'merge_method': 'squash',
-                                     'commit_title': f"{pr['title']} (#{pr['number']})"[:250]})
-                if code == 200 and (body or {}).get('merged'):
-                    entry.update(verdict='MERGED', merge_sha=body.get('sha'))
-                    github('POST', f"issues/{pr['number']}/comments", {'body': (
-                        f"Merged by the Factory: attempt `{attempt}` passed every gate (independent review, "
-                        f"QA, sandbox tests, green CI, exact commit `{pr['head']['sha'][:12]}`). "
-                        "Production is unchanged until the owner releases.")})
-                else:
-                    entry.update(verdict=HOLD, reason=f'merge refused (HTTP {code}): '
-                                 + str((body or {}).get('message', ''))[:200])
-            waiting = waiting or entry['verdict'] == PENDING
-            report.append(entry)
+            for pr in pulls:
+                entry = _consider(client, pr, state_dir, retired, repository)
+                if entry:
+                    waiting = waiting or entry['verdict'] == PENDING
+                    report.append(entry)
+        if errors:
+            return {'status': 'ERROR', 'reason': '; '.join(errors), 'pull_requests': report}
         if not waiting or time.monotonic() >= deadline:
             return {'status': 'CHECKED', 'checked_at': (now or datetime.now(timezone.utc)).isoformat(timespec='seconds'),
                     'pull_requests': report}
         sleep(60)
+
+
+def _consider(github, pr, state_dir, retired, repository):
+    """Evaluate one pull request and merge it when every gate holds; None if not the Factory's."""
+    verdict, reason, attempt = evaluate(github, pr, state_dir, retired, repository)
+    if verdict is None:
+        return None
+    entry = {'repository': repository, 'pr': pr['number'], 'attempt': attempt, 'verdict': verdict,
+             'reason': reason}
+    if verdict != READY:
+        return entry
+    code, body = github('PUT', f"pulls/{pr['number']}/merge",
+                        {'sha': pr['head']['sha'], 'merge_method': 'squash',
+                         'commit_title': f"{pr['title']} (#{pr['number']})"[:250]})
+    if code == 200 and (body or {}).get('merged'):
+        entry.update(verdict='MERGED', merge_sha=body.get('sha'))
+        github('POST', f"issues/{pr['number']}/comments", {'body': (
+            f"Merged by the Factory: attempt `{attempt}` passed every gate (independent review, "
+            f"QA, sandbox tests, green CI, exact commit `{pr['head']['sha'][:12]}`). "
+            "Production is unchanged until the owner releases.")})
+    else:
+        entry.update(verdict=HOLD, reason=f'merge refused (HTTP {code}): '
+                     + str((body or {}).get('message', ''))[:200])
+    return entry
 
 
 def main(argv=None):

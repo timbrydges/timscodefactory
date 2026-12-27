@@ -1,0 +1,28 @@
+{
+  "feature_id": "test-app-word-frequency",
+  "repository": "timbrydges/factory-test-app",
+  "ideas": [
+    {
+      "idea_id": "word-frequency",
+      "objective": "Add wordFrequency(text) to the text toolkit: a count of each lower-cased word, so the Factory proves it can build on a second project.",
+      "requirements": [
+        "In src/text.mjs add and export function wordFrequency(text). Split the lower-cased text into words of letters and digits only (split on any other character), drop empty words, and return a plain object mapping each word to how many times it appears. For empty, null or undefined input return {}. Keep wordCount and slugify unchanged.",
+        "Create tests/word-frequency.test.mjs using node:test and node:assert/strict that covers repeated words, mixed case, punctuation, and empty input."
+      ],
+      "allowed_paths": [
+        "src/text.mjs",
+        "tests/word-frequency.test.mjs"
+      ],
+      "builder_test": "tests/word-frequency.test.mjs",
+      "model": "gpt-6.1-terra",
+      "acceptance": [
+        {"type": "exports", "module": "src/text.mjs", "names": ["wordFrequency", "wordCount", "slugify"]},
+        {"type": "returns", "module": "src/text.mjs", "function": "wordFrequency",
+         "args": ["The cat and the hat."], "expect": {"the": 2, "cat": 1, "and": 1, "hat": 1}},
+        {"type": "returns", "module": "src/text.mjs", "function": "wordFrequency", "args": [""], "expect": {}},
+        {"type": "returns", "module": "src/text.mjs", "function": "wordCount", "args": ["two words"], "expect": 2},
+        {"type": "returns", "module": "src/text.mjs", "function": "slugify", "args": ["Hello, World!"], "expect": "hello-world"}
+      ]
+    }
+  ]
+}
