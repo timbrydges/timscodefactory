@@ -27,7 +27,8 @@ def result(**changes):
 
 class FakeGitHub:
     def __init__(self, *, commits=None, runs=None, statuses=None, mergeable=True, merge=(200, {'merged': True, 'sha': 'm' * 40}),
-                 pulls=None):
+                 pulls=None, checks_code=200, actions_code=200, status_code=200):
+        self.checks_code, self.actions_code, self.status_code = checks_code, actions_code, status_code
         message = f'Objective\n\nFactory attempt new-task-001; reviewer verdict APPROVE.\nArtifact: {DIGEST}\nReview input: x\n'
         self.commits = [{'sha': SHA, 'commit': {'message': message}}] if commits is None else commits
         self.runs = [{'name': 'build', 'status': 'completed', 'conclusion': 'success'}] if runs is None else runs
@@ -43,9 +44,11 @@ class FakeGitHub:
         if path.endswith('/commits?per_page=5'):
             return 200, self.commits
         if path.endswith('/check-runs?per_page=100'):
-            return 200, {'check_runs': self.runs}
+            return self.checks_code, {'check_runs': self.runs}
+        if path.startswith('actions/runs?head_sha='):
+            return self.actions_code, {'workflow_runs': [dict(r, head_sha=SHA) for r in self.runs]}
         if path.endswith('/status'):
-            return 200, {'statuses': self.statuses}
+            return self.status_code, {'statuses': self.statuses}
         if method == 'PUT':
             return self.merge
         if method == 'POST':
@@ -140,6 +143,18 @@ class AutoMergeTests(unittest.TestCase):
         self.assertEqual(self.go(none)['pull_requests'][0]['verdict'], 'PENDING')
         for github in (red, vercel, running, none):
             self.assertEqual(self.merged(github), [])
+
+    def test_without_checks_access_the_commits_actions_runs_decide(self):
+        github = FakeGitHub(checks_code=403)
+        self.assertEqual(self.go(github)['pull_requests'][0]['verdict'], 'MERGED')
+        red = FakeGitHub(checks_code=403, runs=[{'name': 'ci', 'status': 'completed', 'conclusion': 'failure'}])
+        self.assertIn('CI not green: ci', self.go(red)['pull_requests'][0]['reason'])
+        blind = FakeGitHub(checks_code=403, actions_code=403)
+        self.assertIn('Actions: read', self.go(blind)['pull_requests'][0]['reason'])
+        no_status = FakeGitHub(status_code=403)
+        self.assertIn('Commit statuses: read', self.go(no_status)['pull_requests'][0]['reason'])
+        for g in (red, blind, no_status):
+            self.assertEqual(self.merged(g), [])
 
     def test_wait_polls_until_ci_finishes(self):
         github = FakeGitHub(runs=[{'name': 'build', 'status': 'in_progress'}])
