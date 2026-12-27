@@ -1,0 +1,57 @@
+{
+  "idea_id": "longest-word",
+  "repository": "timbrydges/factory-test-app",
+  "target_commit": "c7f6a1a5cf6226f6e6537537a822953163de48f5",
+  "source_manifest_digest": "sha256:935f9bc5291b0436f4fd8cb5266fcb0eeea16380708a15dee88c2f24327cd6c3",
+  "objective": "Add a pure function that returns the longest word in a text.",
+  "requirements": [
+    "Export a named function longestWord from src/longest-word.mjs.",
+    "In longestWord, treat each maximal consecutive sequence of ASCII letters as a word and preserve its original case in the result.",
+    "Return the first longest word when lengths tie, or an empty string when the input contains no words.",
+    "Add tests in tests/longest-word.test.mjs covering punctuation, ties, case preservation, and text with no words."
+  ],
+  "allowed_paths": [
+    "src/longest-word.mjs",
+    "tests/longest-word.test.mjs"
+  ],
+  "builder_test": "tests/longest-word.test.mjs",
+  "acceptance": [
+    {
+      "module": "src/longest-word.mjs",
+      "names": [
+        "longestWord"
+      ],
+      "type": "exports"
+    },
+    {
+      "function": "longestWord",
+      "module": "src/longest-word.mjs",
+      "type": "returns",
+      "args": [
+        "A small elephant ran"
+      ],
+      "expect": "elephant"
+    },
+    {
+      "function": "longestWord",
+      "module": "src/longest-word.mjs",
+      "type": "returns",
+      "args": [
+        "pear, PLUM!"
+      ],
+      "expect": "pear"
+    },
+    {
+      "function": "longestWord",
+      "module": "src/longest-word.mjs",
+      "type": "returns",
+      "args": [
+        "123 --"
+      ],
+      "expect": ""
+    }
+  ],
+  "source_file_bytes": {},
+  "model": "gpt-6.1-terra",
+  "owner_request": "add a function that returns the longest word in a text"
+}
