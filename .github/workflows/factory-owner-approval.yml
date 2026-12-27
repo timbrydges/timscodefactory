@@ -19,7 +19,7 @@ jobs:
       github.repository == 'timbrydges/timscodefactory' &&
       github.event.issue.pull_request &&
       github.event.comment.user.id == 214414801 &&
-      startsWith(github.event.comment.body, 'Approve task ')
+      (startsWith(github.event.comment.body, 'Approve task ') || startsWith(github.event.comment.body, 'Approve plan '))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -61,7 +61,7 @@ jobs:
             commit --quiet --no-verify -m "Owner-approved $(python -c "import json;print(json.load(open('$RUNNER_TEMP/approved.json'))['task'])") (approval comment)"
           git push --quiet origin "HEAD:refs/heads/$B"
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
-            -f body="Approval recorded for \`$(python -c "import json;print(json.load(open('$RUNNER_TEMP/approved.json'))['task'])")\`. Merge this pull request to run it (within the cloud runner's caps)." > /dev/null
+            -f body="Approval recorded for \`$(python -c "import json;print(json.load(open('$RUNNER_TEMP/approved.json'))['task'])")\`. Merge this pull request to run it (within the cloud runner's caps; a plan runs all its tasks within its budget)." > /dev/null
 
       - name: Report a rejected approval
         if: failure()

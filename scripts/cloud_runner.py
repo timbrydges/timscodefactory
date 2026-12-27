@@ -121,7 +121,19 @@ def month_spent(ledger, now):
 
 
 def approval_time(task, run=subprocess.run):
-    """Commit time of the latest change to the task's intake record on this checkout."""
+    """Commit time of the latest change to the task's intake record on this checkout.
+
+    A task approved under an owner-approved plan is written into this checkout only;
+    its approval time is when the plan approval reached main.
+    """
+    try:
+        record = json.loads((ROOT / 'factory' / 'projects' / task / 'intake.json').read_bytes())
+    except (OSError, ValueError):
+        record = None
+    if isinstance(record, dict) and record.get('plan_approval'):
+        import plan_approval
+        when = plan_approval.approval_time(record, run)
+        return _time(when) if when else None
     out = run(['git', '-C', str(ROOT), 'log', '-1', '--format=%cI', '--',
                f'factory/projects/{task}/intake.json'], capture_output=True, text=True, check=True).stdout.strip()
     return _time(out) if out else None
@@ -214,6 +226,20 @@ class StateBranch:
                 found[path.stem] = None  # Unreadable counts as uncertain.
         return found
 
+    def costs(self):
+        """{attempt id: recorded spend, uncertain amounts included}; unreadable counts as unknown."""
+        found, kept = {}, self.state / 'results'
+        for path in sorted(kept.glob('*.json')) if kept.is_dir() else ():
+            if not RESULT.fullmatch(path.name):
+                continue
+            try:
+                data = json.loads(path.read_text())
+                found[path.stem] = Decimal(str(data.get('total_cost_usd') or 0)) + \
+                    Decimal(str(data.get('uncertain_max_usd') or 0))
+            except (ValueError, AttributeError, ArithmeticError):
+                found[path.stem] = None
+        return found
+
     def interrupted(self):
         """{task: marker} for batches that started but never returned (a crashed worker)."""
         found = {}
@@ -298,7 +324,10 @@ def run(runner_root, state_dir, mains, *, now=None, env=None, git=subprocess.run
             return True  # No clone of its project this run: never build it blind.
         return delivered(task, heads[repository], mains[repository])
     results, interrupted = state.results(), state.interrupted()
-    approved = unattended.approved_tasks() if approved is None else approved
+    plans = []
+    if approved is None:
+        plans = materialize_plans(mains, results, state.costs())
+        approved = unattended.approved_tasks()
     tasks = eligible_tasks(
         activation, approved=approved, results=results, interrupted=interrupted,
         approved_at=lambda t: approval_time(t, git), is_delivered=is_delivered)
@@ -309,12 +338,23 @@ def run(runner_root, state_dir, mains, *, now=None, env=None, git=subprocess.run
                           *(a for t, a in interrupted_attempts(interrupted, activation.get('reconciled', [])).items()
                             if t not in retired)})
         return {'status': 'NOTHING_TO_RUN', 'model_calls': 0,
-                **({'needs_owner_review': waiting} if waiting else {})}
+                **({'needs_owner_review': waiting} if waiting else {}), **({'plans': plans} if plans else {})}
     if dry:
-        return {'status': 'READY', 'tasks': tasks, 'model_calls': 0}
+        return {'status': 'READY', 'tasks': tasks, 'model_calls': 0, **({'plans': plans} if plans else {})}
     (root / unattended.ACTIVATION).write_text(json.dumps(unattended_record(activation, tasks, today_cap)))
     return (run_once or unattended.run_once)(root, env=env, now=now, persist=state.persist,
                                              in_flight=lambda task, active: state.mark(task, active, now))
+
+
+def materialize_plans(mains, results, costs):
+    """Write the ready tasks of owner-approved plans into this checkout (never committed)."""
+    import plan_approval
+    import prepare_development_attempt as prepare
+    # An unreadable cost is unknown: count the plan as spent so nothing more runs under it.
+    unknown = Decimal(plan_approval.MAX_BUDGET)
+    costs = {a: (unknown if c is None else c) for a, c in costs.items()}
+    return plan_approval.materialize(mains, results=results, costs=costs,
+                                     attempt_cap=lambda spec: prepare.attempt_cap(spec, 2))
 
 
 def write_source_configs(runner_root, key_path, attempt_parent, env=None):

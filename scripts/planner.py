@@ -10,9 +10,10 @@ The owner comments on any issue or pull request in this repository:
 
 One bounded model call (cap US$0.25, counted in the cloud runner's daily and
 monthly caps before the call is made) turns it into a task for the named
-registered project, pinned to that project's current main. The result is only a
-PENDING_APPROVAL draft: the workflow opens a drafts pull request with its exact
-approval phrase, and nothing is built or spent further until the owner approves.
+registered project, pinned to that project's current main. The result is a one-task
+plan (feature file with a budget): the workflow opens a drafts pull request with
+its exact ``Approve plan`` phrase, and nothing is built or spent further until
+the owner approves it and merges that pull request.
 Paused, inactive or over-budget Factory: nothing is called.
 """
 import argparse
@@ -35,6 +36,8 @@ import unattended_runner as unattended  # noqa: E402
 from factory_runtime import projects, task_intake  # noqa: E402
 
 DRAFT_CAP = Decimal('0.25')
+PLAN_BUDGET = '6.00'  # Two worst-case attempts (US$3.00 cap each); actual runs cost cents.
+PLAN_FIELDS = ('idea_id', 'objective', 'requirements', 'allowed_paths', 'builder_test', 'model', 'acceptance')
 IDEA = re.compile(r'Idea(?: for ([a-z0-9-]{3,40}))?:\s*(\S.*)', re.DOTALL | re.IGNORECASE)
 INTAKE = ROOT / 'factory' / 'intake'
 
@@ -67,10 +70,12 @@ def request_from_event(event):
 
 def unique_idea_id(idea_id, project, intake=INTAKE):
     """The drafted id, suffixed -2, -3 ... when that task was drafted before."""
-    base = idea_id.removeprefix(project['name'] + '-')[:56]
+    base = idea_id.removeprefix(project['name'] + '-')[:min(56, 58 - len(project['name']))].rstrip('-')
     candidate, number = base, 1
-    while (Path(intake) / f"{project['name']}-{candidate}.json").exists() or \
-            (ROOT / 'factory' / 'projects' / f"{project['name']}-{candidate}").exists():
+    name = project['name']
+    while any(path.exists() for path in (Path(intake) / f'{name}-{candidate}.json',
+                                         Path(intake) / 'features' / f'{name}-{candidate}.json',
+                                         ROOT / 'factory' / 'projects' / f'{name}-{candidate}')):
         number += 1
         candidate = f'{base}-{number}'
     return candidate
@@ -124,16 +129,25 @@ def plan(event, *, clone, state_dir, runner_root, control, now=None, draft=None,
     unattended.record_spend(root, now, min(cost, DRAFT_CAP) - DRAFT_CAP)
     state.persist('Record planner drafting cost')
     idea = dict(idea, idea_id=unique_idea_id(idea['idea_id'], project, intake))
-    record = task_intake.draft(idea)
-    task = record['task']['task_id']
+    task_intake.draft(idea)  # The same intake rules a per-task draft must pass.
+    task = projects.task_id_for(project['repository'], idea['idea_id'])
+    # A one-task plan: one owner phrase approves it, its budget and its retries.
+    feature = {'feature_id': task, 'repository': project['repository'], 'budget_usd': PLAN_BUDGET,
+               'max_attempts_per_task': 2, 'ideas': [{k: idea[k] for k in PLAN_FIELDS if k in idea}]}
+    import plan_approval
+    from factory_runtime import task_plan
+    plan_approval.validate_plan(feature)
+    task_plan.plan({k: feature[k] for k in ('feature_id', 'repository', 'ideas')})
     folder = Path(ideas or Path(intake) / 'ideas'); folder.mkdir(parents=True, exist_ok=True)
     with (folder / f'{task}.json').open('x') as handle:
         handle.write(json.dumps(dict(idea, owner_request=request), indent=2, ensure_ascii=False) + '\n')
-    with (Path(intake) / f'{task}.json').open('x') as handle:
-        handle.write(json.dumps(record, indent=2, sort_keys=True) + '\n')
+    (Path(intake) / 'features').mkdir(parents=True, exist_ok=True)
+    with (Path(intake) / 'features' / f'{task}.json').open('x') as handle:
+        handle.write(json.dumps(feature, indent=2, ensure_ascii=False) + '\n')
     return {'status': 'DRAFTED', 'project': project['name'], 'task': task, 'cost_usd': str(cost),
             'objective': idea['objective'], 'requirements': idea['requirements'],
-            'allowed_paths': idea['allowed_paths'], 'approval_phrase': task_intake.approval_phrase(record)}
+            'allowed_paths': idea['allowed_paths'], 'budget_usd': PLAN_BUDGET,
+            'approval_phrase': plan_approval.approval_phrase(feature)}
 
 
 def pull_request_body(result, comment_url):
@@ -142,9 +156,12 @@ def pull_request_body(result, comment_url):
              f"**{result['task']}**: {result['objective']}", '', '**Requirements**', '',
              *(f'- {r}' for r in result['requirements']), '', '**Files it may change**', '',
              *(f'- `{p}`' for p in result['allowed_paths']), '',
+             f"**Plan budget:** US${result['budget_usd']} in all, at most 2 attempts, inside the daily and "
+             'monthly caps.', '',
              'To approve it, comment this phrase on this pull request, exactly as written:', '',
              '```', result['approval_phrase'], '```', '',
-             'Then merge this pull request to run it. To drop it, close this pull request.']
+             'Then merge this pull request. The Factory builds, reviews, tests and merges it on its own '
+             'when every gate passes. To drop it, close this pull request.']
     return '\n'.join(lines)
 
 

@@ -82,16 +82,21 @@ class PlanTests(unittest.TestCase):
                             control=control, now=NOW, draft=draft or self.draft, snapshot=self.snapshot,
                             git=git or Git(), intake=self.intake)
 
-    def test_drafts_a_pending_task_after_reserving_the_cap(self):
+    def test_drafts_a_one_task_plan_after_reserving_the_cap(self):
         result = self.go()
         self.assertEqual(result['status'], 'DRAFTED')
         self.assertEqual(result['task'], 'factory-test-app-word-lengths')
-        self.assertTrue(result['approval_phrase'].startswith('Approve task factory-test-app-word-lengths '))
+        self.assertTrue(result['approval_phrase'].startswith('Approve plan factory-test-app-word-lengths '))
         self.assertEqual(self.calls, [{'2026-12-27': '0.25'}])
         ledger = json.loads((self.state / 'unattended-ledger.json').read_text())
         self.assertEqual(Decimal(ledger['2026-12-27']), Decimal('0.004'))
-        record = json.loads((self.intake / 'factory-test-app-word-lengths.json').read_text())
-        self.assertEqual(record['status'], 'PENDING_APPROVAL')
+        feature = json.loads((self.intake / 'features' / 'factory-test-app-word-lengths.json').read_text())
+        self.assertEqual((feature['budget_usd'], feature['max_attempts_per_task']), ('6.00', 2))
+        self.assertEqual([i['idea_id'] for i in feature['ideas']], ['word-lengths'])
+        self.assertNotIn('target_commit', feature['ideas'][0])  # Pinned only when it runs.
+        import plan_approval
+        self.assertEqual(result['approval_phrase'], plan_approval.approval_phrase(feature))
+        self.assertEqual(list(self.intake.glob('*.json')), [])  # No per-task pending record.
         self.assertIn('owner_request', json.loads((self.intake / 'ideas' / 'factory-test-app-word-lengths.json').read_text()))
         body = planner.pull_request_body(result, 'https://example/comment')
         self.assertIn(result['approval_phrase'], body)

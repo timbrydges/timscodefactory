@@ -162,6 +162,7 @@ jobs:
           open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("factory-drafts/"))] | length')
           if [ "$open" != "0" ]; then echo "A drafts pull request is already open; not drafting."; exit 0; fi
           git checkout --quiet main && git reset --quiet --hard origin/main
+          git clean -fdq factory/projects  # Plan-approved tasks are written for this run only.
           python scripts/github_owner_loop.py draft --repo "$RUNNER_TEMP/bonus-main" \
             $(sed 's/^--main /--repo /' "$RUNNER_TEMP/project-mains") > "$RUNNER_TEMP/drafted.json"
           if [ -z "$(git status --porcelain)" ]; then echo "Nothing newly ready."; exit 0; fi
