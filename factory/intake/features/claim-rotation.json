@@ -43,15 +43,16 @@
       ]
     },
     {
-      "idea_id": "claim-rotation-control",
+      "idea_id": "claim-rotation-control2",
       "depends_on": [
         "claim-rotation-schema"
       ],
       "objective": "Add a \"New claim link\" button to each bridge page in the dashboard that replaces its Buyer Bonus URL after the owner confirms.",
       "requirements": [
-        "In src/app/dashboard/bridge-page-editor.tsx add async function rotateClaimLink(page: BridgePageSummary) next to togglePublished, following the same working/pending/message pattern. It first asks window.confirm(\"Replace the Buyer Bonus URL for ${page.productName}? The current link stops working immediately.\") and does nothing when declined. Then it calls createClient().rpc(\"rotate_delivery_token\", { p_page_id: page.id }); on success it sets the message \"New claim link created. Paste the new Buyer Bonus URL into the network.\" and calls startTransition(() => router.refresh()); on error it shows the error message like togglePublished.",
-        "Directly after the Buyer Bonus URL label in each page article, add <button type=\"button\" disabled={working || pending} onClick={() => rotateClaimLink(page)}>New claim link</button>.",
-        "Change nothing else in the file; use anchored edits. Never log or display the token other than in the existing Buyer Bonus URL field."
+        "In src/app/dashboard/bridge-page-editor.tsx add async function rotateClaimLink(page: BridgePageSummary) directly after the togglePublished function, following its same setWorking/setMessage/try-finally pattern. It first asks window.confirm(`Replace the Buyer Bonus URL for ${page.productName}? The current link stops working immediately.`) and returns without changes when declined. Then it calls const { error } = await createClient().rpc(\"rotate_delivery_token\", { p_page_id: page.id }); on success it sets the message \"New claim link created. Paste the new Buyer Bonus URL into the network.\" and calls startTransition(() => router.refresh()); on error it shows error.message like togglePublished does.",
+        "In each page article, directly after the closing </div> of the copy-row that holds the Buyer Bonus URL field and its Copy button, add exactly: <button className=\"secondary\" type=\"button\" disabled={working || pending} onClick={() => rotateClaimLink(page)}>New claim link</button>",
+        "Change nothing else in the file; use anchored edits. Never log or display the token other than in the existing Buyer Bonus URL field.",
+        "Write tests/claim-rotation-control.test.mjs (node:test, reading the editor source as text) asserting it contains async function rotateClaimLink(, window.confirm(, rpc(\"rotate_delivery_token\", { p_page_id: page.id }), >New claim link</button> and router.refresh(), and does not contain console.log."
       ],
       "allowed_paths": [
         "src/app/dashboard/bridge-page-editor.tsx",
