@@ -1,0 +1,111 @@
+name: factory-planner
+
+# The owner comments `Idea for <project>: <plain words>` (or `Idea: ...` for Bonus
+# Library) on any issue or pull request here. One capped drafting call (US$0.25,
+# inside the cloud runner's daily and monthly caps, reserved before the call) turns
+# it into a PENDING_APPROVAL task on a drafts pull request with its approval phrase.
+# Nothing is approved, built, merged or released here.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-planner
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'timbrydges/timscodefactory' &&
+      github.event.comment.user.id == 214414801 &&
+      (startsWith(github.event.comment.body, 'Idea for ') || startsWith(github.event.comment.body, 'Idea:'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: factory-cloud
+    permissions:
+      contents: write  # Push the spend ledger (factory-runner-state) and the factory-drafts/ branch.
+      issues: write  # Reply to the owner's comment.
+      pull-requests: write  # Open the drafts pull request.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: python -m pip install --require-hashes -r requirements-ci.txt -r requirements-role-lambda.txt -r requirements-aws-signing.txt
+
+      - name: Read the owner's idea and clone its project
+        id: idea
+        shell: bash
+        env:
+          PROJECT_TOKEN: ${{ secrets.FACTORY_BONUS_LIBRARY_TOKEN }}
+        run: |
+          set -euo pipefail
+          repo=$(python scripts/planner.py parse --event "$GITHUB_EVENT_PATH")
+          umask 077; mkdir -p "$RUNNER_TEMP/keys"
+          printf 'https://x-access-token:%s@github.com\n' "$PROJECT_TOKEN" > "$RUNNER_TEMP/keys/git-credentials"
+          git -c credential.helper="store --file=$RUNNER_TEMP/keys/git-credentials" \
+            clone --quiet --depth 1 "https://github.com/$repo.git" "$RUNNER_TEMP/project"
+          rm -rf "$RUNNER_TEMP/keys"
+          if git fetch --quiet origin factory-runner-state; then
+            git worktree add --quiet -B factory-runner-state "$RUNNER_TEMP/state" FETCH_HEAD
+          else
+            git worktree add --quiet --orphan -b factory-runner-state "$RUNNER_TEMP/state"
+          fi
+          rc=0; git ls-remote --exit-code --heads origin factory-owner-controls > /dev/null || rc=$?
+          if [ "$rc" = "0" ]; then
+            git fetch --quiet origin factory-owner-controls
+            git show FETCH_HEAD:control.json > "$RUNNER_TEMP/control.json"
+          elif [ "$rc" != "2" ]; then
+            echo "Could not read the owner's control branch; not planning."; exit 1
+          fi
+
+      - name: Draft the task (one capped model call)
+        shell: bash
+        env:
+          FACTORY_OPENAI_API_KEY: ${{ secrets.FACTORY_OPENAI_API_KEY }}
+        run: |
+          set -euo pipefail
+          python scripts/planner.py draft --event "$GITHUB_EVENT_PATH" --clone "$RUNNER_TEMP/project" \
+            --state-dir "$RUNNER_TEMP/state" --runner-root "$RUNNER_TEMP/planner" \
+            --control "$RUNNER_TEMP/control.json" --result "$RUNNER_TEMP/plan.json"
+
+      - name: Open the drafts pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
+        run: |
+          set -euo pipefail
+          B="factory-drafts/$GITHUB_RUN_ID"
+          git checkout --quiet -b "$B"
+          python scripts/build_manifest.py > /dev/null
+          git add factory/intake MANIFEST.sha256
+          git -c user.name="factory-cloud-runner" -c user.email="factory-cloud-runner@users.noreply.github.com" \
+            commit --quiet --no-verify -m "Planner: draft a task from the owner's idea (pending owner approval)"
+          git push --quiet origin "HEAD:refs/heads/$B"
+          python scripts/planner.py body --result "$RUNNER_TEMP/plan.json" --comment-url "$COMMENT_URL" > "$RUNNER_TEMP/body.md"
+          task=$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['task'])" "$RUNNER_TEMP/plan.json")
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Factory: approve planned task $task" -f head="$B" \
+            -f base=main -F body=@"$RUNNER_TEMP/body.md" --jq .html_url)
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="Drafted \`$task\`: $url (comment its approval phrase there, then merge it to build)." > /dev/null
+
+      - name: Tell the owner why nothing was drafted
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          reason=$(python -c "import json,sys; r=json.load(open(sys.argv[1])); print(r['status'] + ': ' + r.get('reason', ''))" "$RUNNER_TEMP/plan.json" 2>/dev/null || echo "the Planner run failed")
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
+            -f body="Nothing was drafted ($reason). Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null
