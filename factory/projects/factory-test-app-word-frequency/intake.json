@@ -1,0 +1,127 @@
+{
+  "approved_by": "tim_brydges",
+  "contract_digest": "sha256:61722d55ccef4bcb114f5c3aa18bd92a95488697f8c69b4164886a1c7430bec1",
+  "idea": {
+    "acceptance": [
+      {
+        "module": "src/text.mjs",
+        "names": [
+          "wordFrequency",
+          "wordCount",
+          "slugify"
+        ],
+        "type": "exports"
+      },
+      {
+        "args": [
+          "The cat and the hat."
+        ],
+        "expect": {
+          "and": 1,
+          "cat": 1,
+          "hat": 1,
+          "the": 2
+        },
+        "function": "wordFrequency",
+        "module": "src/text.mjs",
+        "type": "returns"
+      },
+      {
+        "args": [
+          ""
+        ],
+        "expect": {},
+        "function": "wordFrequency",
+        "module": "src/text.mjs",
+        "type": "returns"
+      },
+      {
+        "args": [
+          "two words"
+        ],
+        "expect": 2,
+        "function": "wordCount",
+        "module": "src/text.mjs",
+        "type": "returns"
+      },
+      {
+        "args": [
+          "Hello, World!"
+        ],
+        "expect": "hello-world",
+        "function": "slugify",
+        "module": "src/text.mjs",
+        "type": "returns"
+      }
+    ],
+    "allowed_paths": [
+      "src/text.mjs",
+      "tests/word-frequency.test.mjs"
+    ],
+    "builder_test": "tests/word-frequency.test.mjs",
+    "idea_id": "word-frequency",
+    "input_class": "standard",
+    "model": "gpt-6.1-terra",
+    "objective": "Add wordFrequency(text) to the text toolkit: a count of each lower-cased word, so the Factory proves it can build on a second project.",
+    "repository": "timbrydges/factory-test-app",
+    "requirements": [
+      "In src/text.mjs add and export function wordFrequency(text). Split the lower-cased text into words of letters and digits only (split on any other character), drop empty words, and return a plain object mapping each word to how many times it appears. For empty, null or undefined input return {}. Keep wordCount and slugify unchanged.",
+      "Create tests/word-frequency.test.mjs using node:test and node:assert/strict that covers repeated words, mixed case, punctuation, and empty input."
+    ],
+    "source_file_bytes": {
+      "src/text.mjs": 576
+    },
+    "source_manifest_digest": "sha256:a870fa72d68307869b1b250bd15ca1ab160e2a38c8d5a1586351b1b251c4541a",
+    "target_commit": "d05f161251a134377f497da79b38dd15c0576afe"
+  },
+  "kind": "factory_task_intake_v1",
+  "status": "APPROVED",
+  "task": {
+    "acceptance_tests": [
+      {
+        "content": "// Factory-owned acceptance tests for factory-test-app-word-frequency, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\nimport * as m0 from \"../../src/text.mjs\";\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/text.mjs exports wordFrequency, wordCount, slugify\", async () => {\n  assert.notEqual(m0[\"wordFrequency\"], undefined, \"wordFrequency\");\n  assert.notEqual(m0[\"wordCount\"], undefined, \"wordCount\");\n  assert.notEqual(m0[\"slugify\"], undefined, \"slugify\");\n});\n\ntest(\"2. wordFrequency(\\\"The cat and the hat.\\\") returns {\\\"the\\\": 2, \\\"cat\\\": 1, \\\"and\\\": 1, \\\"hat\\\": 1}\", async () => {\n  assert.equal(typeof m0.wordFrequency, 'function');\n  assert.deepEqual(await m0.wordFrequency(...[\"The cat and the hat.\"]), {\"the\": 2, \"cat\": 1, \"and\": 1, \"hat\": 1});\n});\n\ntest(\"3. wordFrequency(\\\"\\\") returns {}\", async () => {\n  assert.equal(typeof m0.wordFrequency, 'function');\n  assert.deepEqual(await m0.wordFrequency(...[\"\"]), {});\n});\n\ntest(\"4. wordCount(\\\"two words\\\") returns 2\", async () => {\n  assert.equal(typeof m0.wordCount, 'function');\n  assert.deepEqual(await m0.wordCount(...[\"two words\"]), 2);\n});\n\ntest(\"5. slugify(\\\"Hello, World!\\\") returns \\\"hello-world\\\"\", async () => {\n  assert.equal(typeof m0.slugify, 'function');\n  assert.deepEqual(await m0.slugify(...[\"Hello, World!\"]), \"hello-world\");\n});\n",
+        "path": "tests/factory-acceptance/word-frequency.acceptance.test.mjs"
+      }
+    ],
+    "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+    "allowed_paths": [
+      "src/text.mjs",
+      "tests/word-frequency.test.mjs"
+    ],
+    "builder_test_path": "tests/word-frequency.test.mjs",
+    "constraints": [
+      "No schema migrations",
+      "No new services",
+      "No credential changes",
+      "No production writes",
+      "No network calls"
+    ],
+    "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+    "execution_authorized": false,
+    "input_class": "standard",
+    "intake_id": "word-frequency",
+    "model": "gpt-6.1-terra",
+    "objective": "Add wordFrequency(text) to the text toolkit: a count of each lower-cased word, so the Factory proves it can build on a second project.",
+    "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+    "qa_model": "gemini-3.8-flash",
+    "regression_acceptance_tests": [],
+    "release_authorized": false,
+    "repository": "timbrydges/factory-test-app",
+    "requirements": [
+      "In src/text.mjs add and export function wordFrequency(text). Split the lower-cased text into words of letters and digits only (split on any other character), drop empty words, and return a plain object mapping each word to how many times it appears. For empty, null or undefined input return {}. Keep wordCount and slugify unchanged.",
+      "Create tests/word-frequency.test.mjs using node:test and node:assert/strict that covers repeated words, mixed case, punctuation, and empty input.",
+      "Write regression tests in tests/word-frequency.test.mjs; the Factory-owned tests in tests/factory-acceptance/word-frequency.acceptance.test.mjs must pass unchanged."
+    ],
+    "reviewer_model": "claude-opus-5-5",
+    "schema_version": 1,
+    "signing_authorized": false,
+    "source_file_bytes": {
+      "src/text.mjs": 576
+    },
+    "source_manifest_digest": "sha256:a870fa72d68307869b1b250bd15ca1ab160e2a38c8d5a1586351b1b251c4541a",
+    "spending_authorized": false,
+    "status": "OFFLINE_PREPARATION",
+    "target_commit": "d05f161251a134377f497da79b38dd15c0576afe",
+    "task_id": "factory-test-app-word-frequency"
+  }
+}
