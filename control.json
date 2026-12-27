@@ -1,7 +1,7 @@
 {
   "kind": "factory_owner_control_v1",
-  "paused": true,
+  "paused": false,
   "by": "tim_brydges",
-  "at": "2026-12-26T23:51:18+00:00",
-  "comment_url": "https://github.com/timbrydges/timscodefactory/pull/667#issuecomment-8106778722"
+  "at": "2026-12-27T00:07:48+00:00",
+  "comment_url": "https://github.com/timbrydges/timscodefactory/pull/668#issuecomment-8107088220"
 }
