@@ -118,8 +118,11 @@ class ReleaseTests(unittest.TestCase):
 
     def test_audit_records_are_never_overwritten(self):
         self.release(dry_run=True)
-        with self.assertRaises(FileExistsError):
-            rel.write_audit({'timestamp': NOW.isoformat(), 'sha': self.sha, 'dry_run': True}, self.audit)
+        [first] = sorted(self.audit.glob('release-*.json'))
+        original = first.read_bytes()
+        second = rel.write_audit({'timestamp': NOW.isoformat(), 'sha': self.sha, 'dry_run': True}, self.audit)
+        self.assertNotEqual(second, first)
+        self.assertEqual(first.read_bytes(), original)
 
 
 if __name__ == '__main__':

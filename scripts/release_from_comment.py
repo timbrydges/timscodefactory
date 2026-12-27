@@ -11,9 +11,13 @@ The owner comments on any timscodefactory issue or pull request:
     which keeps every gate (exact phrase, tip of main, each new migration named,
     APPROVE verdicts) and writes its write-once, digest-chained audit record.
 
+  * `Rollback plan` - read-only: lists earlier audited releases with the exact text;
+  * `Rollback to <sha> in production` - runs release_bonus_library.rollback() (an
+    earlier audited release only; a fresh production build; never reverts SQL).
+
 Only the owner's comments act (checked here and in the workflow). The comment is
-read from the event file, never interpolated into a shell. Exit 0 = planned or
-released; 1 = stopped (the reply says why); 2 = not a release comment.
+read from the event file, never interpolated into a shell. Exit 0 = planned,
+released or rolled back; 1 = stopped (the reply says why); 2 = not a release comment.
 """
 import argparse
 import importlib.util
@@ -24,6 +28,8 @@ import re
 OWNER_ID = 214414801
 PLAN = 'Release plan'
 RELEASE = re.compile(r'Release ([0-9a-f]{40}) to production')
+ROLLBACK_PLAN = 'Rollback plan'
+ROLLBACK = re.compile(r'Rollback to ([0-9a-f]{40}) in production')
 MIGRATIONS = re.compile(r'Migrations applied:((?:\s+[0-9A-Za-z_.-]+\.sql)+)\s*')
 GATE_ERROR = 'ValueError: '  # Only the script's own gate messages are echoed in replies.
 
@@ -38,6 +44,10 @@ def parse(body):
     lines = [line.strip() for line in (body or '').strip().splitlines() if line.strip()]
     if lines == [PLAN]:
         return ('plan',)
+    if lines == [ROLLBACK_PLAN]:
+        return ('rollback_plan',)
+    if len(lines) == 1 and ROLLBACK.fullmatch(lines[0]):
+        return ('rollback', lines[0])
     if not lines or not RELEASE.fullmatch(lines[0]) or len(lines) > 2:
         return None
     migrations = []
@@ -85,6 +95,39 @@ def release_reply(entry):
             'Comment `Release plan` for the current release text. Audit record saved on the `factory-release-audit` branch.')
 
 
+def rollback_plan_reply(facts):
+    current, targets = facts['current'], facts['targets']
+    lines = ['**Bonus Library rollback plan** (read-only; nothing changed)', '',
+             f'- In production now: `{(current or "unknown")[:12]}`']
+    if not targets:
+        return '\n'.join(lines + ['', 'No earlier audited release to roll back to.'])
+    lines += ['', 'Earlier audited releases, newest first. To roll back, comment the line under one:']
+    for target in targets:
+        lines += ['', f'**`{target["sha"][:12]}`** released {target["timestamp"][:16]} UTC: {target["subject"][:100]}']
+        if target['migrations_since']:
+            lines.append('Database changes since then stay applied (rollback never reverts SQL): '
+                         + ', '.join(f'`{Path(m).name}`' for m in target['migrations_since']))
+        lines += ['```', rel.rollback_phrase_for(target['sha']), '```']
+    lines += ['', 'To return to the latest version afterwards, comment `Release plan`.']
+    return '\n'.join(lines)
+
+
+def rollback_reply(entry):
+    sha, status = entry['sha'], entry['status']
+    if status == 'ROLLED_BACK':
+        deploy = entry['steps'].get('deploy', {})
+        where = f" Deployment `{deploy.get('deployment')}`" + (f": https://{deploy['url']}" if deploy.get('url') else '')
+        kept = entry.get('migrations_not_reverted') or []
+        return (f'**Rolled back** Bonus Library production to `{sha[:12]}` (was `{(entry.get("previous_release") or "?")[:12]}`).'
+                f'{where}. The new build is live in a few minutes. '
+                + (f'Database changes kept: {", ".join(Path(m).name for m in kept)}. ' if kept else '')
+                + 'Audit record saved on the `factory-release-audit` branch. Comment `Release plan` to go forward again.')
+    error = entry.get('error', '')
+    reason = error[len(GATE_ERROR):] if error.startswith(GATE_ERROR) else 'see the run log'
+    return (f'**Rollback stopped**: {reason}. Comment `Rollback plan` for the eligible versions. '
+            'Audit record saved on the `factory-release-audit` branch.')
+
+
 def handle(event, *, repo, audit_dir, db=None, vercel=None):
     """(exit code, reply markdown or None)."""
     comment = event.get('comment') or {}
@@ -99,6 +142,15 @@ def handle(event, *, repo, audit_dir, db=None, vercel=None):
             return 0, plan_reply(rel.plan(repo=repo, db=db))
         except Exception as error:  # Read-only; report the type only.
             return 1, f'**Release plan failed** ({type(error).__name__}); see the run log.'
+    if parsed[0] == 'rollback_plan':
+        try:
+            return 0, rollback_plan_reply(rel.rollback_plan(repo=repo, db=db, audit_dir=audit_dir))
+        except Exception as error:  # Read-only; report the type only.
+            return 1, f'**Rollback plan failed** ({type(error).__name__}); see the run log.'
+    if parsed[0] == 'rollback':
+        sha = ROLLBACK.fullmatch(parsed[1]).group(1)
+        entry = rel.rollback(sha=sha, repo=repo, approval=parsed[1], db=db, vercel=vercel, audit_dir=audit_dir)
+        return (0 if entry['status'] == 'ROLLED_BACK' else 1), rollback_reply(entry)
     _, approval, migrations = parsed
     sha = RELEASE.fullmatch(approval).group(1)
     entry = rel.release(sha=sha, repo=repo, approval=approval, migrations_applied=migrations,
