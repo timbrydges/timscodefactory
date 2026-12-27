@@ -240,12 +240,12 @@ class CloudRunnerTests(unittest.TestCase):
         def in_flight(task, active):
             events.append(('mark', task, active))
         self.write(activation())
-        record = cloud.unattended_record(activation(), cloud.unattended.approved_tasks()[-1:], '6.00')
+        record = cloud.unattended_record(activation(), [t for t in cloud.unattended.approved_tasks() if t.startswith('bonus-library-')][-1:], '6.00')
         self.root.mkdir(); (self.root / cloud.unattended.ACTIVATION).write_text(json.dumps(record))
         cloud.unattended.run_once(self.root, env={'FACTORY_OPENAI_API_KEY': 'x', 'FACTORY_ANTHROPIC_API_KEY': 'x',
                                                   'FACTORY_GOOGLE_API_KEY': 'x'}, now=NOW, invoke=invoke,
                                   persist=lambda: events.append('persist'), in_flight=in_flight)
-        task = cloud.unattended.approved_tasks()[-1]
+        task = [t for t in cloud.unattended.approved_tasks() if t.startswith('bonus-library-')][-1]
         self.assertEqual(events, [('mark', task, True), 'persist', 'batch', ('mark', task, False), 'persist'])
 
     def test_owner_pause_stops_before_any_check_or_spend(self):

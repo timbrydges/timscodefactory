@@ -56,7 +56,8 @@ def activation(now, reconciled=()):
 
 
 def pick_task():
-    tasks = unattended.approved_tasks()
+    # The drill's stand-in clone is bonus-library's, so drill one of its tasks.
+    tasks = [t for t in unattended.approved_tasks() if t.startswith('bonus-library-')]
     if not tasks:
         raise SystemExit('no approved task to drill with')
     return tasks[-1]

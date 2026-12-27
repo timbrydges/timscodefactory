@@ -95,10 +95,19 @@ def result_gate(result, retired=()):
 def checks_gate(github, sha):
     """READY when every check and status on sha is green, PENDING while any runs, else HOLD."""
     code, runs = github('GET', f'commits/{sha}/check-runs?per_page=100')
-    code2, combined = github('GET', f'commits/{sha}/status')
-    if code != 200 or code2 != 200:
-        return HOLD, 'could not read CI for the head commit'
-    runs = runs.get('check_runs', [])
+    if code == 200:
+        runs = runs.get('check_runs', [])
+    else:
+        # Fine-grained tokens may lack Checks access; the repository's own Actions runs for this
+        # exact commit carry the same verdicts (needs Actions: read).
+        code, listed = github('GET', f'actions/runs?head_sha={sha}&per_page=100')
+        if code != 200:
+            return HOLD, 'could not read CI for the head commit (token needs Actions: read)'
+        runs = [{'name': r.get('name'), 'status': r.get('status'), 'conclusion': r.get('conclusion')}
+                for r in listed.get('workflow_runs', []) if r.get('head_sha') == sha]
+    code, combined = github('GET', f'commits/{sha}/status')
+    if code != 200:
+        return HOLD, 'could not read commit statuses for the head commit (token needs Commit statuses: read)'
     statuses = combined.get('statuses', [])
     if not runs and not statuses:
         return PENDING, 'no CI reported yet'
