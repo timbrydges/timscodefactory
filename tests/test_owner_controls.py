@@ -105,6 +105,13 @@ class StatusReportTests(unittest.TestCase):
         self.assertIn('fail-closed', self.report(oc.read_control(self.state / 'results')))
         self.assertIn('**OFF**', self.report(activation=None))
 
+    def test_retired_tasks_are_neither_queued_nor_listed_for_review(self):
+        self.activation['retired'] = ['bonus-library-stuck-task', 'bonus-library-new-task']
+        text = self.report()
+        self.assertIn('waiting for your review: none', text)
+        self.assertIn('Approved, not yet run: none.', text)
+        self.assertIn('Retired tasks (never run): 2.', text)
+
     def test_reconciled_attempts_are_not_listed_for_review(self):
         self.activation['reconciled'] = ['stuck-task-001']
         self.assertIn('waiting for your review: none', self.report())
