@@ -1,0 +1,41 @@
+{
+  "attempt_id": "claim-rotation-control2-001",
+  "factory_commit": "f609364624d7b80c7d451a2928343b0a9f439357",
+  "outcome": {
+    "entry_id": "claim-rotation-control2-001",
+    "result": {
+      "artifact_digest": "sha256:d2f3fda91cec114018b80506475bad4fd7104b697696a7ffa10a0eb2e22b131c",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:d34632dd7111c04bde8fb49d872b8a78127a9dd1ea577124e52379bea7a3b9e1",
+      "review_input_digest": "sha256:d502cd60d8a14d1fedd9e730525ec4523ac6fe99bec200852e8647faead12474",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:41798ac0435c2187e8fbc8a8b8aaf8113ac848bb528400ea73de109d77768b9c"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01065400",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add a confirmed claim-link rotation action and source-level regression tests."
+    },
+    "qa": {
+      "cost_usd": "0.01356600",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.05296800",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.07718800",
+  "uncertain_max_usd": "0"
+}
