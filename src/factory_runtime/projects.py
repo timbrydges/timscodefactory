@@ -40,6 +40,9 @@ def _valid(record, name):
             raise ValueError(f'project {name}: {key} must be a positive integer')
     if record['check_profile'] not in PROFILES:
         raise ValueError(f'project {name}: unknown check profile')
+    if record['check_profile'] == 'nextjs-typescript' and name != 'bonus-library':
+        # Its check image bakes in Bonus Library's own npm dependencies.
+        raise ValueError(f'project {name}: nextjs-typescript needs a per-project dependency image (not yet)')
     return record
 
 
@@ -118,3 +121,19 @@ def task_of_attempt(attempt_id, registry=None):
         if name not in LEGACY_ATTEMPT_PREFIX and stem.startswith(name + '-'):
             return stem
     return 'bonus-library-' + stem
+
+
+# Sandbox check images, built in the runner by scripts/build_bonus_check_image.py.
+NODE_BASE = 'node@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da'
+IMAGES = {'nextjs-typescript': 'factory-bonus-checks:ef88df95bc3f',
+          'node-test': 'factory-node-checks:' + NODE_BASE.split(':')[1][:12]}
+
+
+def check_image(task_id, registry=None):
+    return IMAGES[split_task(task_id, registry)[0]['check_profile']]
+
+
+def source_config_name(task_id, registry=None):
+    """Runner-root file holding the project's private source fetch configuration."""
+    name = split_task(task_id, registry)[0]['name']
+    return 'bonus-source-fetch.json' if name == 'bonus-library' else f'source-fetch-{name}.json'

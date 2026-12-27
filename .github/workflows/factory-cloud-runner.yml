@@ -60,7 +60,8 @@ jobs:
           set -euo pipefail
           umask 077
           mkdir -p "$RUNNER_TEMP/factory-runner" "$RUNNER_TEMP/keys"
-          # bonus-library access for the check image, publishing and pull requests only.
+          # Project repository access (bonus-library and other registered projects) for the
+          # check image, publishing and pull requests only.
           printf 'https://x-access-token:%s@github.com\n' "$BONUS_LIBRARY_TOKEN" > "$RUNNER_TEMP/keys/git-credentials"
           # Host-level so publish_approved_attempt.py's `git credential fill` finds it; the
           # Factory checkout keeps its own GITHUB_TOKEN header for the state branch.
@@ -68,6 +69,17 @@ jobs:
           git config --global user.name "timbrydges"  # Owner's no-reply identity (owner-approved) so Vercel previews run.
           git config --global user.email "214414801+timbrydges@users.noreply.github.com"
           git clone --quiet --depth 1 https://github.com/timbrydges/bonus-library.git "$RUNNER_TEMP/bonus-main"
+          # Every other registered project (factory/runner/projects/*.json). One that cannot be
+          # cloned (e.g. the token lacks access yet) is skipped this run, never built blind.
+          : > "$RUNNER_TEMP/project-mains"
+          for repo in $(python -c "import sys; sys.path.insert(0, 'src'); from factory_runtime import projects; print(' '.join(p['repository'] for p in projects.all_projects().values() if p['name'] != 'bonus-library'))"); do
+            dir="$RUNNER_TEMP/mains/${repo#*/}"
+            if git clone --quiet --depth 1 "https://github.com/$repo.git" "$dir"; then
+              echo "--main $repo=$dir" >> "$RUNNER_TEMP/project-mains"
+            else
+              echo "::warning::Could not clone $repo; its tasks wait until the Factory token can read it."
+            fi
+          done
           if git fetch --quiet origin factory-runner-state; then
             git worktree add --quiet -B factory-runner-state "$RUNNER_TEMP/state" FETCH_HEAD
           else
@@ -91,7 +103,7 @@ jobs:
           set -euo pipefail
           python scripts/cloud_runner.py plan --runner-root "$RUNNER_TEMP/factory-runner" \
             --state-dir "$RUNNER_TEMP/state" --bonus-main "$RUNNER_TEMP/bonus-main" \
-            --control "$RUNNER_TEMP/control.json"
+            --control "$RUNNER_TEMP/control.json" $(cat "$RUNNER_TEMP/project-mains")
 
       - name: Prepare the sandbox and private source access
         if: steps.plan.outputs.eligible == 'true'
@@ -110,6 +122,9 @@ jobs:
           python scripts/cloud_runner.py source-config --runner-root "$R" \
             --key-path "$RUNNER_TEMP/keys/source-app.pem" --attempt-parent "$R/attempts"
           python scripts/build_bonus_check_image.py --owner-authorized
+          if [ -s "$RUNNER_TEMP/project-mains" ]; then
+            python scripts/build_bonus_check_image.py --owner-authorized --profile node-test
+          fi
           git status --porcelain | (! grep .)
 
       - name: Run approved tasks within the owner's caps
@@ -123,7 +138,7 @@ jobs:
           set -euo pipefail
           python scripts/cloud_runner.py run --runner-root "$RUNNER_TEMP/factory-runner" \
             --state-dir "$RUNNER_TEMP/state" --bonus-main "$RUNNER_TEMP/bonus-main" \
-            --control "$RUNNER_TEMP/control.json"
+            --control "$RUNNER_TEMP/control.json" $(cat "$RUNNER_TEMP/project-mains")
 
       - name: Merge fully gated Factory pull requests (owner's auto_merge switch; never releases)
         if: always() && steps.gate.outputs.active == 'true'
@@ -147,7 +162,8 @@ jobs:
           open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("factory-drafts/"))] | length')
           if [ "$open" != "0" ]; then echo "A drafts pull request is already open; not drafting."; exit 0; fi
           git checkout --quiet main && git reset --quiet --hard origin/main
-          python scripts/github_owner_loop.py draft --repo "$RUNNER_TEMP/bonus-main" > "$RUNNER_TEMP/drafted.json"
+          python scripts/github_owner_loop.py draft --repo "$RUNNER_TEMP/bonus-main" \
+            $(sed 's/^--main /--repo /' "$RUNNER_TEMP/project-mains") > "$RUNNER_TEMP/drafted.json"
           if [ -z "$(git status --porcelain)" ]; then echo "Nothing newly ready."; exit 0; fi
           B="factory-drafts/$GITHUB_RUN_ID"
           git checkout --quiet -b "$B"

@@ -39,6 +39,22 @@ def bonus_repository_checks(builder_test, acceptance_tests, *, full_suite=False)
         ' && node --experimental-strip-types --test ' + ' '.join((*tests, *acceptance_tests)))
 
 
+def node_repository_checks(builder_test, acceptance_tests):
+    # node-test profile: a dependency-free Node project. Every tests/*.test.mjs (what the
+    # repository's CI runs, the builder's test included) plus the contract-owned acceptance tests.
+    tests = ('tests/*.test.mjs', *(() if builder_test.count('/') == 1 else (builder_test,)))
+    return ('sh', '-c', 'node --test ' + ' '.join((*tests, *acceptance_tests)))
+
+
+def profile_checks(profile, builder_test, acceptance_tests):
+    """The trusted sandbox command for a registered project's check profile."""
+    if profile == 'nextjs-typescript':
+        return bonus_repository_checks(builder_test, acceptance_tests, full_suite=True)
+    if profile == 'node-test':
+        return node_repository_checks(builder_test, acceptance_tests)
+    raise StateError('unknown check profile')
+
+
 BONUS_REPOSITORY_CHECKS = bonus_repository_checks('tests/library-pagination.test.mjs',
     ('tests/factory-acceptance/library-pagination.acceptance.test.mjs',))
 
@@ -211,7 +227,7 @@ def _independent_reviewer(pins, pricing_source):
                                             selector_version='development-pinned-v1')
 
 
-def _intake_profile(spec, pins):
+def _intake_profile(spec, pins, check_profile='nextjs-typescript'):
     """Profile for an owner-approved generated task: the fixed check template, its own tests.
 
     Generated tasks always require the independent reviewer named in the contract.
@@ -228,7 +244,7 @@ def _intake_profile(spec, pins):
     # Reference-only files are shown to the builder but are not changes it must deliver.
     references = set(spec.get('reference_paths', []))
     required = tuple(p for p in spec['allowed_paths'] if p not in references)
-    return required, bonus_repository_checks(builder_test, acceptance, full_suite=True)
+    return required, profile_checks(check_profile, builder_test, acceptance)
 
 
 GOOGLE_CREDENTIAL_SOURCE = 'env:FACTORY_GOOGLE_API_KEY'
@@ -262,20 +278,28 @@ def compose_bonus_host(directory, *, approval, expected_pins, receipt_path,
     if owner_authorized is not True:
         raise StateError('explicit human authorization required')
     pins = expected_pins
+    from . import projects
+    try:
+        project = projects.by_repository(pins['repository'])
+        owner, _ = projects.split_task(task.task_id)
+    except (KeyError, ValueError):
+        raise StateError('unsupported acceptance composition') from None
+    spec = json.loads(contract_bytes)
+    legacy = project['name'] == 'bonus-library' and task.task_id in BONUS_TASKS
     if (pins['credential_source'] != 'env:FACTORY_OPENAI_API_KEY'
             or pins['model_id'] not in _approved_model_ids()
-            or pins['repository'] != 'timbrydges/bonus-library'
-            or (task.task_id not in BONUS_TASKS and 'intake_id' not in json.loads(contract_bytes))):
+            or owner['repository'] != project['repository']
+            or (not legacy and ('intake_id' not in spec or spec.get('repository') != project['repository']))):
         raise StateError('unsupported acceptance composition')
-    spec = json.loads(contract_bytes)
-    required, command = BONUS_TASKS.get(task.task_id) or _intake_profile(spec, pins)
+    required, command = (BONUS_TASKS[task.task_id] if legacy
+                         else _intake_profile(spec, pins, project['check_profile']))
     # The fixed command must run exactly the contract's acceptance tests.
     if any(item['path'] not in command[2] for item in spec.get('acceptance_tests', [])):
         raise StateError('contract acceptance tests differ from the trusted profile')
     return _compose_host(directory, approval=approval, expected_pins=pins,
         receipt_path=receipt_path, task=task, contract_bytes=contract_bytes,
         snapshot=snapshot, pricing_source=pricing_source, clock=clock,
-        profile=TaskExecutionProfile('timbrydges/bonus-library', task.task_id, required,
+        profile=TaskExecutionProfile(project['repository'], task.task_id, required,
                                      command, timeout_seconds=60),
         bind_profile=False)
 

@@ -89,3 +89,47 @@ class RegistryTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ExecutionPathTests(unittest.TestCase):
+    def test_node_test_profile_runs_the_whole_suite_and_the_acceptance_tests_only(self):
+        from factory_runtime.development_composition import profile_checks
+        command = profile_checks('node-test', 'tests/word-frequency.test.mjs',
+                                 ('tests/factory-acceptance/word-frequency.acceptance.test.mjs',))
+        self.assertEqual(command, ('sh', '-c', 'node --test tests/*.test.mjs '
+                                   'tests/factory-acceptance/word-frequency.acceptance.test.mjs'))
+        bonus = profile_checks('nextjs-typescript', 'tests/a.test.mjs', ())
+        self.assertIn('tsc --noEmit', bonus[2])
+        from factory_state.model import StateError
+        with self.assertRaises(StateError):
+            profile_checks('sh -c anything', 'tests/a.test.mjs', ())
+
+    def test_each_project_has_its_own_image_and_source_configuration(self):
+        self.assertEqual(projects.check_image('bonus-library-search'), 'factory-bonus-checks:ef88df95bc3f')
+        self.assertTrue(projects.check_image('factory-test-app-x').startswith('factory-node-checks:'))
+        self.assertEqual(projects.source_config_name('bonus-library-search'), 'bonus-source-fetch.json')
+        self.assertEqual(projects.source_config_name('factory-test-app-x'), 'source-fetch-factory-test-app.json')
+
+    def test_nextjs_profile_is_limited_to_bonus_library_until_per_project_images_exist(self):
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        (Path(tmp.name) / 'other-app.json').write_text(json.dumps(
+            record('other-app', 'o/r', check_profile='nextjs-typescript')))
+        with self.assertRaises(ValueError):
+            projects.all_projects(tmp.name)
+
+    def test_composition_binds_the_task_to_its_registered_repository(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from factory_runtime.development_composition import compose_bonus_host
+        from factory_state.model import StateError
+        pins = dict(credential_source='env:FACTORY_OPENAI_API_KEY', model_id='gpt-6.1-terra',
+                    repository='timbrydges/bonus-library', image_ref='sha256:' + 'b' * 64)
+        spec = {'intake_id': 'x', 'repository': 'timbrydges/factory-test-app'}
+        for task_id, repository in (('factory-test-app-x', 'timbrydges/bonus-library'),
+                                    ('bonus-library-x', 'timbrydges/factory-test-app')):
+            with self.subTest(task_id), self.assertRaises(StateError):
+                compose_bonus_host('unused', owner_authorized=True, approval=None,
+                                   expected_pins=dict(pins, repository=repository), receipt_path=None,
+                                   task=SimpleNamespace(task_id=task_id, activation_id='t'),
+                                   contract_bytes=json.dumps(spec).encode(), snapshot=None,
+                                   pricing_source=Mock(), clock=Mock())

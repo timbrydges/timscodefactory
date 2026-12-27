@@ -246,7 +246,7 @@ def run(*, runner_root, attempt_id, repair_rounds, input_price, output_price, pr
         reviewer_key=None, reviewer_input_price=None, reviewer_output_price=None,
         qa_key=None, qa_input_price=None, qa_output_price=None):
     root = Path(runner_root)
-    config_path = root/'bonus-source-fetch.json'
+    config_path = root/projects.source_config_name(task)
     raw = config_path.read_bytes()
     config_digest = 'sha256:' + hashlib.sha256(raw).hexdigest()
     config = read_private_source_configuration(config_path, config_digest, owner_authorized=True)
@@ -427,7 +427,7 @@ def main(argv=None, ops=None):
     parser.add_argument('--qa-input-price')
     parser.add_argument('--qa-output-price')
     # Built by scripts/build_bonus_check_image.py: Node plus the pinned npm dependencies.
-    parser.add_argument('--image', default='factory-bonus-checks:ef88df95bc3f')
+    parser.add_argument('--image', help="default: the task's project check image")
     parser.add_argument('--manifest')  # Default: the task contract's pinned manifest.
     parser.add_argument('--task', default='bonus-library-pagination')
     parser.add_argument('--hours', type=int, default=12)
@@ -442,7 +442,7 @@ def main(argv=None, ops=None):
     source = args.pricing_source or f"openai-pricing-{datetime.now(timezone.utc):%Y-%m-%d}-owner-checked"
     options = dict(runner_root=args.runner_root, repair_rounds=args.repair_rounds,
         input_price=args.input_price, output_price=args.output_price, pricing_source=source,
-        image=args.image, manifest=args.manifest, hours=args.hours, task=args.task,
+        image=args.image or projects.check_image(args.task), manifest=args.manifest, hours=args.hours, task=args.task,
         reviewer_input_price=args.reviewer_input_price, reviewer_output_price=args.reviewer_output_price,
         qa_input_price=args.qa_input_price, qa_output_price=args.qa_output_price)
     batch_mode = args.max_attempts > 1 or args.max_total_usd is not None or args.publish_approved
