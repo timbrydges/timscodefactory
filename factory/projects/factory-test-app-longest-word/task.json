@@ -1,0 +1,47 @@
+{
+  "acceptance_tests": [
+    {
+      "content": "// Factory-owned acceptance tests for factory-test-app-longest-word, generated from its approved idea.\n// The builder must make these pass and cannot edit them.\nimport assert from 'node:assert/strict';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport test from 'node:test';\nimport * as m0 from \"../../src/longest-word.mjs\";\n\nconst source = (path) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');\n\ntest(\"1. src/longest-word.mjs exports longestWord\", async () => {\n  assert.notEqual(m0[\"longestWord\"], undefined, \"longestWord\");\n});\n\ntest(\"2. longestWord(\\\"A small elephant ran\\\") returns \\\"elephant\\\"\", async () => {\n  assert.equal(typeof m0.longestWord, 'function');\n  assert.deepEqual(await m0.longestWord(...[\"A small elephant ran\"]), \"elephant\");\n});\n\ntest(\"3. longestWord(\\\"pear, PLUM!\\\") returns \\\"pear\\\"\", async () => {\n  assert.equal(typeof m0.longestWord, 'function');\n  assert.deepEqual(await m0.longestWord(...[\"pear, PLUM!\"]), \"pear\");\n});\n\ntest(\"4. longestWord(\\\"123 --\\\") returns \\\"\\\"\", async () => {\n  assert.equal(typeof m0.longestWord, 'function');\n  assert.deepEqual(await m0.longestWord(...[\"123 --\"]), \"\");\n});\n",
+      "path": "tests/factory-acceptance/longest-word.acceptance.test.mjs"
+    }
+  ],
+  "acceptance_tests_note": "Generated from the approved idea; run unchanged in the sandbox after the repository checks.",
+  "allowed_paths": [
+    "src/longest-word.mjs",
+    "tests/longest-word.test.mjs"
+  ],
+  "builder_test_path": "tests/longest-word.test.mjs",
+  "constraints": [
+    "No schema migrations",
+    "No new services",
+    "No credential changes",
+    "No production writes",
+    "No network calls"
+  ],
+  "deliverable": "Reviewable pull request with passing tests; no merge or deployment.",
+  "execution_authorized": false,
+  "intake_id": "longest-word",
+  "model": "gpt-6.1-terra",
+  "objective": "Add a pure function that returns the longest word in a text.",
+  "provider_strategy": "openai_builder_anthropic_inspector_google_qa",
+  "qa_model": "gemini-3.8-flash",
+  "regression_acceptance_tests": [],
+  "release_authorized": false,
+  "repository": "timbrydges/factory-test-app",
+  "requirements": [
+    "Export a named function longestWord from src/longest-word.mjs.",
+    "In longestWord, treat each maximal consecutive sequence of ASCII letters as a word and preserve its original case in the result.",
+    "Return the first longest word when lengths tie, or an empty string when the input contains no words.",
+    "Add tests in tests/longest-word.test.mjs covering punctuation, ties, case preservation, and text with no words.",
+    "Write regression tests in tests/longest-word.test.mjs; the Factory-owned tests in tests/factory-acceptance/longest-word.acceptance.test.mjs must pass unchanged."
+  ],
+  "reviewer_model": "claude-opus-5-5",
+  "schema_version": 1,
+  "signing_authorized": false,
+  "source_file_bytes": {},
+  "source_manifest_digest": "sha256:935f9bc5291b0436f4fd8cb5266fcb0eeea16380708a15dee88c2f24327cd6c3",
+  "spending_authorized": false,
+  "status": "OFFLINE_PREPARATION",
+  "target_commit": "c7f6a1a5cf6226f6e6537537a822953163de48f5",
+  "task_id": "factory-test-app-longest-word"
+}
