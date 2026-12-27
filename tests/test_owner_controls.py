@@ -112,6 +112,15 @@ class StatusReportTests(unittest.TestCase):
         self.assertIn('Approved, not yet run: none.', text)
         self.assertIn('Retired tasks (never run): 2.', text)
 
+    def test_interrupted_batches_are_reported_until_reconciled(self):
+        (self.state / 'inflight').mkdir()
+        (self.state / 'inflight' / 'bonus-library-new-task.json').write_text(json.dumps(
+            {'task': 'bonus-library-new-task', 'first_attempt': 'new-task-001', 'started_at': 'x'}))
+        self.assertIn('**Interrupted runs**', self.report())
+        self.assertIn('`bonus-library-new-task` (`new-task-001`)', self.report())
+        self.activation['reconciled'] = ['new-task-001']
+        self.assertNotIn('Interrupted runs', self.report())
+
     def test_reconciled_attempts_are_not_listed_for_review(self):
         self.activation['reconciled'] = ['stuck-task-001']
         self.assertIn('waiting for your review: none', self.report())
