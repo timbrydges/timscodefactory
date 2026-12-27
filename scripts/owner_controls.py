@@ -150,15 +150,22 @@ def status_report(*, activation, ledger, control, state_dir, approved, approved_
     approved = [t for t in approved if t not in retired]
     since = cloud_runner._time(activation['approved_since']) if activation else None
     waiting = sorted(a for t in approved for a in cloud_runner.unresolved(t, attempts, reconciled))
+    interrupted = cloud_runner.interrupted_attempts(
+        cloud_runner.StateBranch(state_dir, state_dir).interrupted(), reconciled)
+    interrupted = {t: a for t, a in interrupted.items() if t not in retired}
     queued = []
     for task in approved:
         prefix = task.removeprefix('bonus-library-') + '-'
         when = approved_at(task)
-        if since and when and when >= since and not any(a.startswith(prefix) for a in attempts):
+        if since and when and when >= since and task not in interrupted and not any(a.startswith(prefix) for a in attempts):
             queued.append(task)
     lines.append('- Approved, not yet run: %s.' % (', '.join('`%s`' % t for t in queued) or 'none'))
     lines.append('- Drafts waiting for your approval: %s.' % (drafts if drafts is not None else 'unknown'))
     lines.append('- Attempts waiting for your review: %s.' % (', '.join('`%s`' % a for a in waiting) or 'none'))
+    if interrupted:
+        lines.append('- **Interrupted runs** (a worker stopped mid-batch; outcome unknown, never re-run '
+                     'automatically): %s. Check provider usage, then add the attempt id to `reconciled`.'
+                     % ', '.join('`%s` (`%s`)' % (t, a) for t, a in sorted(interrupted.items())))
     if retired:
         lines.append('- Retired tasks (never run): %d.' % len(retired))
     recent = recent_attempts(state_dir, run=run)

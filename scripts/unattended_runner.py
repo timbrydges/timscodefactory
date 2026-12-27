@@ -213,12 +213,15 @@ def check(root, *, env=None, now=None, which=shutil.which, run=subprocess.run):
     return {'status': 'READY' if ready else 'BLOCKED', 'items': items, 'model_calls': 0, 'secrets_read': 0}
 
 
-def run_once(root, *, env=None, now=None, invoke=None, client=None, out=print, persist=None):
+def run_once(root, *, env=None, now=None, invoke=None, client=None, out=print, persist=None, in_flight=None):
     """One scheduled run under the owner's activation record; safe to repeat.
 
     Each batch's full budget is recorded (and, when ``persist`` is given, made
     durable) before any paid call, then corrected to the reported cost. A failed
     persist stops the run before spending; a crash leaves the limit counted.
+    ``in_flight(task, True)`` marks the batch durable-in-flight in the same persist
+    as the reservation and ``in_flight(task, False)`` clears it once the batch has
+    returned, so a crash leaves the task blocked for the owner instead of replayed.
     """
     env = dict(os.environ if env is None else env)
     now = now or datetime.now(timezone.utc)
@@ -274,10 +277,14 @@ def run_once(root, *, env=None, now=None, invoke=None, client=None, out=print, p
                          '--qa-output-price', activation['qa_output_price']]
             if activation['publish_approved']:
                 args.append('--publish-approved')
+            if in_flight:
+                in_flight(task, True)
             record_spend(root, now, budget)  # Reserve the whole limit before any paid call.
             if persist:
                 persist()
             batch = (invoke or _invoke)(args, env)
+            if in_flight:
+                in_flight(task, False)  # The batch returned; its results are persisted next.
             cost = Decimal(batch.get('spent_usd', str(budget)))  # Unknown outcome counts at its limit.
             cost = max(cost, Decimal(0)) if cost.is_finite() else budget
             record_spend(root, now, cost - budget)

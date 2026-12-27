@@ -1,0 +1,67 @@
+name: factory-runner-drill
+
+# Live drill of the cloud runner's durability on GitHub: two workers contending for
+# the same task, and a worker killed mid-batch then restarted. Real runner code and a
+# real state branch (a throwaway factory-drill/<run id>, deleted afterwards); the
+# batch is a fake, so there are no keys, model calls or spend. Started by hand only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-runner-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    if: github.repository == 'timbrydges/timscodefactory' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write  # Create and delete the throwaway factory-drill/ branch only.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: python -m pip install --require-hashes -r requirements-ci.txt
+
+      - name: Run the contention and crash drill
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The workers clone over HTTPS like separate machines; the job token authorises them.
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
+          python scripts/runner_drill.py --remote "https://github.com/$GITHUB_REPOSITORY.git" \
+            --branch "factory-drill/$GITHUB_RUN_ID" --work "$RUNNER_TEMP/drill" --report "$RUNNER_TEMP/drill.json"
+
+      - name: Summarise
+        if: always()
+        shell: bash
+        run: |
+          [ -f "$RUNNER_TEMP/drill.json" ] || exit 0
+          python - "$RUNNER_TEMP/drill.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          print('## Runner drill: %s\n' % ('PASSED' if report['passed'] else 'FAILED'))
+          for c in report['checks']:
+              print('- %s %s' % ('✅' if c['ok'] else '❌', c['check']))
+          PY
+
+      - name: Delete the drill branch
+        if: always()
+        shell: bash
+        run: |
+          git push --quiet origin --delete "factory-drill/$GITHUB_RUN_ID" 2>/dev/null || true
+          git config --global --unset-all http.https://github.com/.extraheader || true

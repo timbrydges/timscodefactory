@@ -63,7 +63,7 @@ class CloudRunnerTests(unittest.TestCase):
     def write(self, record):
         self.record.write_text(json.dumps(record))
 
-    def run_once(self, root, *, env, now, persist):
+    def run_once(self, root, *, env, now, persist, in_flight=None):
         self.ran.append(json.loads((Path(root) / cloud.unattended.ACTIVATION).read_text()))
         cloud.unattended.record_spend(root, now, '0.01')
         persist()
@@ -188,7 +188,7 @@ class CloudRunnerTests(unittest.TestCase):
         cloud.StateBranch(self.state, self.root, git).persist()
         self.assertTrue((self.state / 'results' / 'new-task-002.json').is_file())
         self.assertFalse((self.state / 'results' / 'factory-report.html').exists())
-        self.assertIn('results', git.calls[0])
+        self.assertIn('results', next(c for c in git.calls if 'add' in c))
 
     def test_plan_reports_eligible_tasks_without_running_or_spending(self):
         self.write(activation())
@@ -214,6 +214,39 @@ class CloudRunnerTests(unittest.TestCase):
                 self.write(activation(retired=bad))
                 with self.assertRaises(ValueError):
                     self.go(Git())
+
+    def test_an_in_flight_marker_blocks_the_task_until_reconciled(self):
+        self.write(activation())
+        (self.state / cloud.INFLIGHT).mkdir()
+        (self.state / cloud.INFLIGHT / 'bonus-library-new-task.json').write_text(
+            json.dumps({'task': 'bonus-library-new-task', 'first_attempt': 'new-task-001'}))
+        times = {'bonus-library-new-task': '2026-12-09T09:00:00+00:00'}
+        result = self.go(Git(times=times))
+        self.assertEqual(result, {'status': 'NOTHING_TO_RUN', 'model_calls': 0, 'needs_owner_review': ['new-task-001']})
+        self.assertFalse(cloud.succeeded(result))  # The job fails so GitHub notifies the owner.
+        (self.state / cloud.INFLIGHT / 'bonus-library-new-task.json').write_text('garbled')
+        self.assertEqual(self.go(Git(times=times))['needs_owner_review'], ['?'])  # Unreadable still blocks.
+        self.write(activation(reconciled=['new-task-001']))
+        (self.state / cloud.INFLIGHT / 'bonus-library-new-task.json').write_text(
+            json.dumps({'task': 'bonus-library-new-task', 'first_attempt': 'new-task-001'}))
+        self.assertEqual(self.go(Git(times=times))['status'], 'RAN')
+        self.assertEqual(len(self.ran), 1)
+
+    def test_the_marker_is_written_before_the_reservation_persist_and_cleared_after(self):
+        events = []
+        def invoke(args, env):
+            events.append('batch')
+            return {'status': 'APPROVED', 'spent_usd': '0.01'}
+        def in_flight(task, active):
+            events.append(('mark', task, active))
+        self.write(activation())
+        record = cloud.unattended_record(activation(), cloud.unattended.approved_tasks()[-1:], '6.00')
+        self.root.mkdir(); (self.root / cloud.unattended.ACTIVATION).write_text(json.dumps(record))
+        cloud.unattended.run_once(self.root, env={'FACTORY_OPENAI_API_KEY': 'x', 'FACTORY_ANTHROPIC_API_KEY': 'x',
+                                                  'FACTORY_GOOGLE_API_KEY': 'x'}, now=NOW, invoke=invoke,
+                                  persist=lambda: events.append('persist'), in_flight=in_flight)
+        task = cloud.unattended.approved_tasks()[-1]
+        self.assertEqual(events, [('mark', task, True), 'persist', 'batch', ('mark', task, False), 'persist'])
 
     def test_owner_pause_stops_before_any_check_or_spend(self):
         self.write(activation())

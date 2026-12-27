@@ -31,6 +31,7 @@ import argparse
 from datetime import datetime, timezone
 from decimal import Decimal
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -38,6 +39,7 @@ import re
 import shutil
 import subprocess
 import sys
+import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
@@ -47,6 +49,7 @@ import unattended_runner as unattended  # noqa: E402
 
 ACTIVATION = ROOT / 'factory' / 'runner' / 'cloud-activation.json'
 STATE_BRANCH = 'factory-runner-state'
+INFLIGHT = 'inflight'  # <task>.json while a batch runs; left behind only by a crash.
 FIELDS = {'kind', 'approved_by', 'expires_at', 'approved_since', 'max_usd_per_day', 'max_usd_per_month',
           'max_attempts_per_run', 'publish_approved', 'input_price', 'output_price'}
 OPTIONAL = {'reconciled', 'retired'}
@@ -145,14 +148,21 @@ def unresolved(task, results, reconciled=()):
             and attempt not in reconciled]
 
 
-def eligible_tasks(activation, *, approved, approved_at, is_delivered, results=None):
+def interrupted_attempts(interrupted, reconciled=()):
+    """{task: attempt id} for crashed batches the owner has not reconciled (id may be '?')."""
+    return {task: marker.get('first_attempt') or '?' for task, marker in (interrupted or {}).items()
+            if marker.get('first_attempt') not in reconciled}
+
+
+def eligible_tasks(activation, *, approved, approved_at, is_delivered, results=None, interrupted=None):
     since = _time(activation['approved_since'])
     results, reconciled = results or {}, activation.get('reconciled', [])
+    blocked = interrupted_attempts(interrupted, reconciled)
     retired = set(activation.get('retired', []))
     picked = []
     for task in approved:
-        if task in retired:
-            continue
+        if task in retired or task in blocked:
+            continue  # A crashed batch's outcome is unknown: never replayed automatically.
         when = approved_at(task)
         if when is None or when < since or is_delivered(task) or unresolved(task, results, reconciled):
             continue
@@ -171,8 +181,11 @@ def unattended_record(activation, tasks, today_cap):
 class StateBranch:
     """The ledger lives on its own branch so spend survives ephemeral runners."""
 
-    def __init__(self, state_dir, runner_root, run=subprocess.run):
-        self.state, self.root, self.run = Path(state_dir), Path(runner_root), run
+    def __init__(self, state_dir, runner_root, run=subprocess.run, branch=STATE_BRANCH):
+        self.state, self.root, self.run, self.branch = Path(state_dir), Path(runner_root), run, branch
+        # Unique per worker: two workers writing identical state in the same second must still
+        # produce different commits, or the loser's push is a silent no-op "success".
+        self.worker = uuid.uuid4().hex
 
     def load(self):
         source = self.state / unattended.LEDGER
@@ -196,6 +209,33 @@ class StateBranch:
                 found[path.stem] = None  # Unreadable counts as uncertain.
         return found
 
+    def interrupted(self):
+        """{task: marker} for batches that started but never returned (a crashed worker)."""
+        found = {}
+        folder = self.state / INFLIGHT
+        for path in sorted(folder.glob('bonus-library-*.json')) if folder.is_dir() else ():
+            try:
+                marker = json.loads(path.read_text())
+                found[path.stem] = marker if RESULT.fullmatch(str(marker.get('first_attempt')) + '.json') else {}
+            except (OSError, ValueError, AttributeError):
+                found[path.stem] = {}  # Unreadable still blocks the task.
+        return found
+
+    def mark(self, task, active, now=None):
+        """Write (or clear) the task's in-flight marker; the next persist makes it durable."""
+        path = self.state / INFLIGHT / f'{task}.json'
+        if not active:
+            path.unlink(missing_ok=True)
+            return
+        spec = importlib.util.spec_from_file_location('run_owner_attempt', ROOT / 'scripts' / 'run_owner_attempt.py')
+        owner = importlib.util.module_from_spec(spec); spec.loader.exec_module(owner)
+        first = owner.next_attempt_id(self.root / 'dev-attempts', self.root / 'dev-inputs',
+                                      task.removeprefix('bonus-library-'))
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps({'task': task, 'first_attempt': first, 'worker': self.worker,
+                                    'started_at': (now or datetime.now(timezone.utc)).isoformat(timespec='seconds')},
+                                   indent=2) + '\n')
+
     def persist(self, message='Record cloud runner spend'):
         shutil.copyfile(self.root / unattended.LEDGER, self.state / unattended.LEDGER)
         results = self.root / 'dev-results'
@@ -204,14 +244,16 @@ class StateBranch:
                 (self.state / 'results').mkdir(exist_ok=True)
                 shutil.copyfile(path, self.state / 'results' / path.name)
         git = ['git', '-C', str(self.state)]
-        self.run([*git, 'add', '--', unattended.LEDGER, *(['results'] if (self.state / 'results').is_dir() else [])],
-                 check=True)
+        tracked = self.run([*git, 'ls-files', '--', INFLIGHT], capture_output=True, text=True, check=False).stdout
+        paths = [*(['results'] if (self.state / 'results').is_dir() else []),
+                 *([INFLIGHT] if (self.state / INFLIGHT).is_dir() or (tracked or '').strip() else [])]
+        self.run([*git, 'add', '-A', '--', unattended.LEDGER, *paths], check=True)
         if self.run([*git, 'diff', '--cached', '--quiet'], check=False).returncode == 0:
             return
         self.run([*git, '-c', 'user.name=Factory cloud runner',
                   '-c', 'user.email=factory-cloud-runner@users.noreply.github.com',
-                  'commit', '--quiet', '--no-verify', '-m', message], check=True)
-        self.run([*git, 'push', '--quiet', 'origin', f'HEAD:refs/heads/{STATE_BRANCH}'], check=True, timeout=120)
+                  'commit', '--quiet', '--no-verify', '-m', f'{message}\n\nWorker: {self.worker}'], check=True)
+        self.run([*git, 'push', '--quiet', 'origin', f'HEAD:refs/heads/{self.branch}'], check=True, timeout=120)
 
 
 def reserve(root, attempt):
@@ -220,7 +262,7 @@ def reserve(root, attempt):
 
 
 def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subprocess.run,
-        approved=None, run_once=None, dry=False, control=None):
+        approved=None, run_once=None, dry=False, control=None, state_branch=STATE_BRANCH):
     """One cloud run; with ``dry`` only reports which tasks would run (no keys, no spend)."""
     now = now or datetime.now(timezone.utc)
     root = Path(runner_root)
@@ -233,7 +275,7 @@ def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subproces
     if read_control(control).get('paused'):  # The owner's `Pause factory` comment; fail-closed.
         return {'status': 'PAUSED', 'reason': 'paused by the owner; comment `Resume factory` to continue',
                 'model_calls': 0}
-    state = StateBranch(state_dir, root, git)
+    state = StateBranch(state_dir, root, git, branch=state_branch)
     ledger = state.load()
     month_left = Decimal(activation['max_usd_per_month']) - month_spent(ledger, now)
     today_cap = min(Decimal(activation['max_usd_per_day']), month_left)
@@ -242,21 +284,24 @@ def run(runner_root, state_dir, bonus_main, *, now=None, env=None, git=subproces
     heads = remote_heads(bonus_main, git)
     for head in heads:
         reserve(root, head.removeprefix('refs/heads/factory/'))
-    results = state.results()
+    results, interrupted = state.results(), state.interrupted()
     approved = unattended.approved_tasks() if approved is None else approved
     tasks = eligible_tasks(
-        activation, approved=approved, results=results,
+        activation, approved=approved, results=results, interrupted=interrupted,
         approved_at=lambda t: approval_time(t, git), is_delivered=lambda t: delivered(t, heads, bonus_main))
     if not tasks:
         retired = set(activation.get('retired', []))
-        waiting = sorted(a for t in approved if t not in retired
-                         for a in unresolved(t, results, activation.get('reconciled', [])))
+        waiting = sorted({*(a for t in approved if t not in retired
+                            for a in unresolved(t, results, activation.get('reconciled', []))),
+                          *(a for t, a in interrupted_attempts(interrupted, activation.get('reconciled', [])).items()
+                            if t not in retired)})
         return {'status': 'NOTHING_TO_RUN', 'model_calls': 0,
                 **({'needs_owner_review': waiting} if waiting else {})}
     if dry:
         return {'status': 'READY', 'tasks': tasks, 'model_calls': 0}
     (root / unattended.ACTIVATION).write_text(json.dumps(unattended_record(activation, tasks, today_cap)))
-    return (run_once or unattended.run_once)(root, env=env, now=now, persist=state.persist)
+    return (run_once or unattended.run_once)(root, env=env, now=now, persist=state.persist,
+                                             in_flight=lambda task, active: state.mark(task, active, now))
 
 
 def write_source_config(runner_root, key_path, attempt_parent, env=None):
