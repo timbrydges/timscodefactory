@@ -1,0 +1,41 @@
+{
+  "attempt_id": "factory-test-app-longest-word-001",
+  "factory_commit": "991ead55e468241478fa1992e6ca68cda3017463",
+  "outcome": {
+    "entry_id": "factory-test-app-longest-word-001",
+    "result": {
+      "artifact_digest": "sha256:4440d1c2240d4d11be83b92f8c1b452b1c4066fb00584717161efbd77405ccb3",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:807f9a64d6b3b458e14adc758125105aae049000729cd58c790b6095cf75b035",
+      "review_input_digest": "sha256:7e0ecd3f0348e8119b2314b39a625ca7d9a7c99b780dc4e0888efa306364978a",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:9f9356153390b71fe91ecb231bed48ea640c679184d54254974e7e2237994600"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00389800",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add the ASCII longest-word function and regression tests."
+    },
+    "qa": {
+      "cost_usd": "0.00429600",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.01496800",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.02316200",
+  "uncertain_max_usd": "0"
+}
