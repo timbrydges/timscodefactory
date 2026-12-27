@@ -1,0 +1,41 @@
+{
+  "attempt_id": "factory-test-app-word-frequency-001",
+  "factory_commit": "381b566bf53415addb51b320d7fc2a615e0d7102",
+  "outcome": {
+    "entry_id": "factory-test-app-word-frequency-001",
+    "result": {
+      "artifact_digest": "sha256:c043bd118c75ca8f4ebc6df80670a863c53818488ab69aa02300ae81a60d0e89",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:61483bf04ea5a098b0b45700c1a88c222ebb8af50bfc248adcc511726958eb2b",
+      "review_input_digest": "sha256:b6df6a0f83231232d8c503e613651dac872f832425b69c712d9ae8217310673b",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:6973010d09488240b10a5f2858e44ef095a18108a1b01594f747fcad1a69dfa2"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00540000",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add word-frequency counting and regression tests while preserving existing helpers."
+    },
+    "qa": {
+      "cost_usd": "0.00540450",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.02365200",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.03445650",
+  "uncertain_max_usd": "0"
+}
