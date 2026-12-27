@@ -139,6 +139,8 @@ def status_report(*, activation, ledger, control, state_dir, approved, approved_
         days = (expires - now).days
         lines.append('- Activation expires %s (%d day%s)%s.' % (expires.date(), days, '' if days == 1 else 's',
                      ': renew it soon' if days < 7 else ''))
+        lines.append('- Auto-merge: %s.' % ('on (gated Factory PRs merge into bonus-library main; you release)'
+                                            if activation.get('auto_merge') else 'off (you merge each Factory PR)'))
     else:
         lines.append('- Spend: today US$%.2f; this month US$%.2f.' % (today, month))
     attempts = {}

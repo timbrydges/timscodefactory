@@ -25,7 +25,7 @@ The activation record is the owner's switch. Example:
 The owner's `Pause factory` comment (control.json on the factory-owner-controls
 branch, passed as --control) stops new runs before any check or spend.
 
-It never merges, releases, or deploys.
+It never releases or deploys; merging is scripts/auto_merge.py's, behind the owner's switch.
 """
 import argparse
 from datetime import datetime, timezone
@@ -52,9 +52,11 @@ STATE_BRANCH = 'factory-runner-state'
 INFLIGHT = 'inflight'  # <task>.json while a batch runs; left behind only by a crash.
 FIELDS = {'kind', 'approved_by', 'expires_at', 'approved_since', 'max_usd_per_day', 'max_usd_per_month',
           'max_attempts_per_run', 'publish_approved', 'input_price', 'output_price'}
-OPTIONAL = {'reconciled', 'retired'}
+OPTIONAL = {'reconciled', 'retired', 'auto_merge'}
 # reconciled: attempt ids the owner has reviewed; their task may run again.
 # retired: task ids the owner has withdrawn (e.g. superseded by a delivered successor); they never run.
+# auto_merge: true lets scripts/auto_merge.py merge fully gated Factory PRs into bonus-library main
+# (never production: release stays the owner's phrase). Absent or false: the owner merges.
 DEFINITE = {'TICK_COMPLETED', 'REJECTED', 'STOPPED'}
 RESULT = re.compile(r'[a-z0-9-]{1,80}-[0-9]{3}\.json')
 MAX_MONTH = Decimal(100)
@@ -86,6 +88,8 @@ def read_cloud_activation(path, now):
     if type(retired) is not list or any(type(t) is not str or not re.fullmatch(r'bonus-library-[a-z0-9-]{1,80}', t)
                                         for t in retired):
         raise ValueError('retired must list task ids')
+    if type(record.get('auto_merge', False)) is not bool:
+        raise ValueError('auto_merge must be true or false')
     month = unattended._money(record['max_usd_per_month'], Decimal(0), MAX_MONTH)
     if unattended._money(record['max_usd_per_day'], Decimal(0), Decimal(20)) > month:
         raise ValueError('daily cap cannot exceed the monthly cap')
@@ -96,7 +100,7 @@ def read_cloud_activation(path, now):
 
 def _check_shared(record, now):
     shared = {k: v for k, v in record.items()
-              if k not in ('approved_since', 'max_usd_per_month', 'reconciled', 'retired')}
+              if k not in ('approved_since', 'max_usd_per_month', 'reconciled', 'retired', 'auto_merge')}
     shared.update(kind='factory_unattended_activation_v1', tasks=['bonus-library-check'],
                   key_source='environment')
     return unattended_record_valid(shared, now)
@@ -172,7 +176,7 @@ def eligible_tasks(activation, *, approved, approved_at, is_delivered, results=N
 
 def unattended_record(activation, tasks, today_cap):
     record = {k: v for k, v in activation.items()
-              if k not in ('approved_since', 'max_usd_per_month', 'reconciled', 'retired')}
+              if k not in ('approved_since', 'max_usd_per_month', 'reconciled', 'retired', 'auto_merge')}
     record.update(kind='factory_unattended_activation_v1', tasks=tasks, key_source='environment',
                   max_usd_per_day=str(today_cap))
     return record
