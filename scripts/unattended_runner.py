@@ -54,7 +54,8 @@ KEY_SOURCES = {'environment', 'aws-secrets-manager'}
 SECRETS = {'FACTORY_OPENAI_API_KEY': 'tims-software-factory/provider/openai/acceptance',
            'FACTORY_ANTHROPIC_API_KEY': 'tims-software-factory/provider/anthropic/review',
            'FACTORY_GOOGLE_API_KEY': 'tims-software-factory/provider/google/qa'}
-TASK = re.compile(r'bonus-library-[a-z0-9-]{1,60}')
+from factory_runtime import projects  # noqa: E402
+TASK = re.compile(projects.task_pattern(short=r'[a-z0-9-]{1,60}'))
 
 
 def _money(value, low, high):
@@ -132,7 +133,9 @@ def approved_tasks(projects=None):
     from factory_runtime.task_intake import verify_approved
     folder = Path(projects) if projects else ROOT / 'factory' / 'projects'
     found = []
-    for intake in folder.glob('bonus-library-*/intake.json'):
+    for intake in folder.glob('*/intake.json'):
+        if not TASK.fullmatch(intake.parent.name):
+            continue
         try:
             record = json.loads(intake.read_bytes())
             verify_approved(record, json.loads(intake.with_name('task.json').read_bytes()))
@@ -153,7 +156,7 @@ def _spec(task):
 
 def already_delivered(root, task):
     """True when any recorded attempt for this task finished approved (TICK_COMPLETED)."""
-    prefix = task.removeprefix('bonus-library-')
+    prefix = projects.attempt_prefix(task)
     folder = Path(root) / 'dev-results'
     for path in folder.glob(f'{prefix}-[0-9][0-9][0-9].json') if folder.is_dir() else ():
         try:

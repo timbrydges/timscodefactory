@@ -139,7 +139,7 @@ def status_report(*, activation, ledger, control, state_dir, approved, approved_
         days = (expires - now).days
         lines.append('- Activation expires %s (%d day%s)%s.' % (expires.date(), days, '' if days == 1 else 's',
                      ': renew it soon' if days < 7 else ''))
-        lines.append('- Auto-merge: %s.' % ('on (gated Factory PRs merge into bonus-library main; you release)'
+        lines.append('- Auto-merge: %s.' % ('on (gated Factory PRs merge into each project\'s main; you release)'
                                             if activation.get('auto_merge') else 'off (you merge each Factory PR)'))
     else:
         lines.append('- Spend: today US$%.2f; this month US$%.2f.' % (today, month))
@@ -157,7 +157,8 @@ def status_report(*, activation, ledger, control, state_dir, approved, approved_
     interrupted = {t: a for t, a in interrupted.items() if t not in retired}
     queued = []
     for task in approved:
-        prefix = task.removeprefix('bonus-library-') + '-'
+        from factory_runtime import projects
+        prefix = projects.attempt_prefix(task) + '-'
         when = approved_at(task)
         if since and when and when >= since and task not in interrupted and not any(a.startswith(prefix) for a in attempts):
             queued.append(task)

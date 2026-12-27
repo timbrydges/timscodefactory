@@ -27,8 +27,9 @@ FEATURES = ROOT / 'factory' / 'intake' / 'features'
 INTAKE = ROOT / 'factory' / 'intake'
 
 
-def task_id(idea_id):
-    return 'bonus-library-' + idea_id.removeprefix('bonus-library-')
+def task_id(idea_id, repository='timbrydges/bonus-library'):
+    from factory_runtime import projects
+    return projects.task_id_for(repository, idea_id)
 
 
 def main_commit(repo, fetch=True):
@@ -38,10 +39,11 @@ def main_commit(repo, fetch=True):
                           capture_output=True, text=True).stdout.strip()
 
 
-def merged_tasks(snapshot, ideas):
+def merged_tasks(snapshot, ideas, repository='timbrydges/bonus-library'):
     """A task has merged once its Factory-owned acceptance test is on main."""
     paths = {f.path for f in snapshot.files}
-    return {i['idea_id'] for i in ideas if task_intake.acceptance_path(task_id(i['idea_id'])) in paths}
+    return {i['idea_id'] for i in ideas
+            if task_intake.acceptance_path(task_id(i['idea_id'], repository)) in paths}
 
 
 def advance(feature_id, repo, *, features=FEATURES, intake=INTAKE, fetch=True):
@@ -57,12 +59,12 @@ def advance(feature_id, repo, *, features=FEATURES, intake=INTAKE, fetch=True):
         raw['source_file_bytes'] = {p: sizes[p] for p in [*raw['allowed_paths'], *raw.get('reference_paths', [])]
                                     if p in sizes}
     plan = task_plan.plan(feature)
-    merged = merged_tasks(snapshot, plan['tasks'])
+    merged = merged_tasks(snapshot, plan['tasks'], feature['repository'])
     drafted, waiting = [], []
     for idea in task_plan.next_ready(plan, merged=merged, main_commit=commit, manifest_digest=manifest):
-        record_path = Path(intake) / f"{task_id(idea['idea_id'])}.json"
+        record_path = Path(intake) / f"{task_id(idea['idea_id'], feature['repository'])}.json"
         if record_path.exists():
-            waiting.append({'task': task_id(idea['idea_id']), 'status': json.loads(record_path.read_bytes())['status']})
+            waiting.append({'task': task_id(idea['idea_id'], feature['repository']), 'status': json.loads(record_path.read_bytes())['status']})
             continue
         idea = copy.deepcopy(idea)
         # Re-measure the files the task may change, at the pinned commit.

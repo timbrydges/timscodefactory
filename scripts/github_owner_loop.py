@@ -26,15 +26,32 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 OWNER_GITHUB_ID = 214414801
 REPOSITORY = 'timbrydges/timscodefactory'
 DRAFT_BRANCH = re.compile(r'factory-drafts/[0-9]{1,20}')
-PHRASE = re.compile(r'Approve task (bonus-library-[a-z0-9-]{1,60}) ([0-9a-f]{12})')
+from factory_runtime import projects  # noqa: E402
+PHRASE = re.compile(r'Approve task (%s) ([0-9a-f]{12})' % projects.task_pattern(short=r'[a-z0-9-]{1,60}'))
 
 
-def draft(repo, features=None):
+def clones(values):
+    """{repository: clone dir} from ``--repo owner/name=DIR`` (a bare DIR means bonus-library)."""
+    found = {}
+    for value in values:
+        repository, sep, folder = value.partition('=')
+        if not sep:
+            repository, folder = 'timbrydges/bonus-library', value
+        found[projects.by_repository(repository)['repository']] = folder
+    return found
+
+
+def draft(repos, features=None):
+    """Advance every feature whose project has a clone here; others wait for theirs."""
     import feature_pipeline
+    repos = clones([repos]) if isinstance(repos, str) else dict(repos)
     folder = Path(features) if features else feature_pipeline.FEATURES
     drafted = []
     for path in sorted(folder.glob('*.json')):
-        result = feature_pipeline.advance(path.stem, repo, features=folder)
+        repository = json.loads(path.read_bytes()).get('repository')
+        if repository not in repos:
+            continue
+        result = feature_pipeline.advance(path.stem, repos[repository], features=folder)
         drafted += result['drafted']
     return drafted
 
@@ -76,12 +93,13 @@ def approve_comment(event, *, approve=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
-    d = sub.add_parser('draft'); d.add_argument('--repo', required=True)
+    d = sub.add_parser('draft'); d.add_argument('--repo', required=True, action='append',
+        help='clone of a registered project: owner/name=DIR (a bare DIR is bonus-library); repeatable')
     a = sub.add_parser('approve-comment'); a.add_argument('--event', required=True)
     b = sub.add_parser('check-branch'); b.add_argument('--pull', required=True)
     args = parser.parse_args(argv)
     if args.command == 'draft':
-        print(json.dumps(draft(args.repo)))
+        print(json.dumps(draft(clones(args.repo))))
     elif args.command == 'check-branch':
         print(check_branch(json.loads(Path(args.pull).read_text())))
     else:

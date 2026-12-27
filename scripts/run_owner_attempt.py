@@ -22,6 +22,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'src'))
+from factory_runtime import projects  # noqa: E402
 from factory_runtime.private_source_composition import (ATTEMPT_VOLUME_MAX_BYTES,
     read_private_source_configuration)
 
@@ -272,7 +273,7 @@ def run(*, runner_root, attempt_id, repair_rounds, input_price, output_price, pr
     for folder in (inputs, attempts, results):
         folder.mkdir(exist_ok=True)
     task_file = prepare_module.task_path(task)
-    attempt_id = attempt_id or next_attempt_id(attempts, inputs, task.removeprefix('bonus-library-'))
+    attempt_id = attempt_id or next_attempt_id(attempts, inputs, projects.attempt_prefix(task))
     prepared = prepare_module.prepare(output=inputs/attempt_id, attempt_id=attempt_id,
         image_ref=image_ref, source_config_sha256=config_digest, manifest=manifest,
         input_price=input_price, output_price=output_price, pricing_source=pricing_source,

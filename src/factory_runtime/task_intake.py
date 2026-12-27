@@ -15,7 +15,7 @@ import re
 
 from factory_state.scope import canonical
 from .worker import digest
-from . import ui_standard
+from . import projects, ui_standard
 
 PENDING, APPROVED = 'PENDING_APPROVAL', 'APPROVED'
 OWNER = 'tim_brydges'
@@ -59,8 +59,12 @@ def validate_idea(idea):
         raise ValueError('idea must have exactly the documented fields')
     if not TASK_ID.fullmatch(idea['idea_id']) or not COMMIT.fullmatch(idea['target_commit']):
         raise ValueError('idea id and exact target commit required')
-    if not DIGEST.fullmatch(idea['source_manifest_digest']) or idea['repository'] != 'timbrydges/bonus-library':
+    if not DIGEST.fullmatch(idea['source_manifest_digest']):
         raise ValueError('pinned source manifest for a known repository required')
+    try:
+        profile = projects.by_repository(idea['repository'])['check_profile']
+    except (ValueError, TypeError):
+        raise ValueError('pinned source manifest for a known repository required') from None
     _text(idea['objective'], 300)
     if type(idea['requirements']) is not list or not 1 <= len(idea['requirements']) <= 20:
         raise ValueError('one to twenty requirements required')
@@ -87,9 +91,10 @@ def validate_idea(idea):
             raise ValueError('unknown or malformed acceptance criterion')
         if kind in ('exports', 'returns'):
             module = _path(criterion['module'])
-            # Plain TypeScript modules run under node --experimental-strip-types; no aliases or JSX.
-            if module not in allowed or not module.startswith('src/lib/') or not module.endswith('.ts'):
-                raise ValueError('behavior criteria must target an allowed src/lib/*.ts module')
+            # The project's check profile says which modules node:test can import directly.
+            if module not in allowed or not projects.behavior_module(profile, module):
+                raise ValueError('behavior criteria must target an allowed '
+                                 + projects.BEHAVIOR_HINT[profile] + ' module')
             names = criterion['names'] if kind == 'exports' else [criterion['function']]
             if type(names) is not list or not names or any(type(n) is not str or not IDENT.fullmatch(n) for n in names):
                 raise ValueError('exported names must be identifiers')
@@ -186,13 +191,13 @@ def check_paths(spec):
 
 
 def acceptance_path(task_id):
-    return f'tests/factory-acceptance/{task_id.removeprefix("bonus-library-")}.acceptance.test.mjs'
+    return f'tests/factory-acceptance/{projects.short_name(task_id)}.acceptance.test.mjs'
 
 
 def draft(idea):
     """Compile an idea into a PENDING_APPROVAL intake record; never writes or executes."""
     validate_idea(idea)
-    task_id = 'bonus-library-' + idea['idea_id'].removeprefix('bonus-library-')
+    task_id = projects.task_id_for(idea['repository'], idea['idea_id'])
     path = acceptance_path(task_id)
     references = dict(idea.get('reference_files', {}))
     refs = list(idea.get('reference_paths', []))

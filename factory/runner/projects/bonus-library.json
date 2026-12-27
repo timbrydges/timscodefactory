@@ -1,0 +1,8 @@
+{
+  "kind": "factory_project_v1",
+  "name": "bonus-library",
+  "repository": "timbrydges/bonus-library",
+  "repository_id": 1375052827,
+  "installation_id": 173585570,
+  "check_profile": "nextjs-typescript"
+}

@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 import cloud_runner  # noqa: E402
+from factory_runtime import projects  # noqa: E402
 
 REPOSITORY = cloud_runner.SOURCE_REPOSITORY
 BRANCH = re.compile(r'factory/([a-z0-9-]{1,80}-[0-9]{3})')
@@ -123,7 +124,7 @@ def evaluate(github, pr, state_dir, retired=()):
         result = json.loads(path.read_text())
     except (OSError, ValueError):
         result = None
-    task = 'bonus-library-' + attempt.rsplit('-', 1)[0]
+    task = projects.task_of_attempt(attempt)
     if task in retired:
         return HOLD, 'task is retired', attempt
     reason = result_gate(result)
