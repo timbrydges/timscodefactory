@@ -61,6 +61,12 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(rfc.parse(f'Release {sha} to production'), ('release', f'Release {sha} to production', []))
         self.assertEqual(rfc.parse(f'Release {sha} to production\nMigrations applied: a.sql b.sql'),
                          ('release', f'Release {sha} to production', ['a.sql', 'b.sql']))
+        self.assertEqual(rfc.parse('Rollback plan'), ('rollback_plan',))
+        self.assertEqual(rfc.parse(f'Rollback to {sha} in production'), ('rollback', f'Rollback to {sha} in production'))
+        for body in ['Rollback', 'Rollback plan now', f'Rollback to {sha[:12]} in production',
+                     f'Rollback to {sha} in production\nMigrations applied: a.sql', f'Please Rollback to {sha} in production']:
+            with self.subTest(body=body):
+                self.assertIsNone(rfc.parse(body))
         for body in ['Release it', 'Release plan please', f'Release {sha[:12]} to production',
                      f'Please Release {sha} to production', f'Release {sha} to production\nalso deploy',
                      f'Release {sha} to production\nMigrations applied: a.sql; rm -rf /',
@@ -141,6 +147,78 @@ class HandleTests(unittest.TestCase):
         self.assertIn('see the run log', reply)
 
 
+class RollbackTests(unittest.TestCase):
+    """Production runs sha; previous is an earlier audited release."""
+    handle = HandleTests.handle
+
+    def setUp(self):
+        HandleTests.setUp(self)
+        self.db.item['app_commit'] = {'S': self.sha}
+        self.audit.mkdir()
+        for stamp, sha in (('20261201T000000', self.previous), ('20261202T000000', self.sha)):
+            (self.audit / f'release-{stamp}-{sha[:12]}.json').write_text(json.dumps(
+                {'status': 'RELEASED', 'sha': sha, 'dry_run': False, 'timestamp': stamp}))
+        self.before = len(list(self.audit.glob('release-*.json')))
+
+    def records(self):
+        return [json.loads(p.read_text()) for p in sorted(self.audit.glob('release-*.json'))][self.before:]
+
+    def test_rollback_plan_is_read_only_and_lists_earlier_releases(self):
+        code, reply = self.handle('Rollback plan')
+        self.assertEqual(code, 0)
+        self.assertIn(f'In production now: `{self.sha[:12]}`', reply)
+        self.assertIn(f'Rollback to {self.previous} in production', reply)
+        self.assertNotIn(f'Rollback to {self.sha} in production', reply)
+        self.assertIn(f'stay applied (rollback never reverts SQL): `{MIGRATION}`', reply)
+        self.assertEqual((self.db.updates, self.vercel.deploys, self.records()), ([], [], []))
+
+    def test_rollback_from_the_planned_text(self):
+        code, reply = self.handle(f'Rollback to {self.previous} in production')
+        self.assertEqual(code, 0, reply)
+        self.assertIn('**Rolled back**', reply)
+        self.assertIn(f'Database changes kept: {MIGRATION}', reply)
+        self.assertEqual(self.vercel.deploys, [self.previous])
+        [update] = self.db.updates
+        self.assertEqual(update['ConditionExpression'], 'attribute_exists(PK) AND app_commit = :p')
+        self.assertEqual(update['ExpressionAttributeValues'][':p'], {'S': self.sha})
+        [audit] = self.records()
+        self.assertEqual((audit['status'], audit['rollback'], audit['previous_release']),
+                         ('ROLLED_BACK', True, self.sha))
+        self.assertTrue(audit['approval_phrase_matched'])
+        # The rolled-back-to commit is now current; rolling back to it again stops.
+        code, reply = self.handle(f'Rollback to {self.previous} in production')
+        self.assertEqual(code, 1)
+        self.assertIn('already the production release', reply)
+
+    def test_rollback_gates_stop_before_any_write(self):
+        unknown = 'b' * 40
+        for body, message in ((f'Rollback to {self.sha} in production', 'already the production release'),
+                              (f'Rollback to {unknown} in production', 'earlier audited production release')):
+            with self.subTest(body=body):
+                code, reply = self.handle(body)
+                self.assertEqual(code, 1)
+                self.assertIn(message, reply)
+        self.assertEqual((self.db.updates, self.vercel.deploys), ([], []))
+        self.assertEqual([r['status'] for r in self.records()], ['STOPPED', 'STOPPED'])
+
+    def test_dry_runs_and_stopped_records_are_not_rollback_targets(self):
+        for name in ('release-20261203T000000-cccccccccccc-dry-run.json', 'release-20261204T000000-dddddddddddd.json'):
+            sha = name.split('-')[2][0] * 40
+            (self.audit / name).write_text(json.dumps({'status': 'DRY_RUN_OK' if 'dry' in name else 'STOPPED',
+                                                       'sha': sha, 'dry_run': 'dry' in name}))
+        self.assertEqual([h['sha'] for h in rel.released_history(self.audit)], [self.sha, self.previous])
+
+    def test_a_rollback_target_off_main_stops(self):
+        side = 'e' * 40
+        (self.audit / 'release-20261205T000000-eeeeeeeeeeee.json').write_text(
+            json.dumps({'status': 'RELEASED', 'sha': side, 'dry_run': False}))
+        self.before += 1
+        code, reply = self.handle(f'Rollback to {side} in production')
+        self.assertEqual(code, 1)
+        self.assertIn('not on bonus-library main', reply)
+        self.assertEqual(self.vercel.deploys, [])
+
+
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
         self.text = (ROOT / '.github/workflows/bonus-library-release.yml').read_text()
@@ -149,6 +227,7 @@ class WorkflowTests(unittest.TestCase):
     def test_owner_only_main_only_serialised(self):
         job = self.flow['jobs']['release']
         self.assertIn('github.event.comment.user.id == 214414801', job['if'])
+        self.assertIn("startsWith(github.event.comment.body, 'Rollback ')", job['if'])
         self.assertEqual(job['environment'], 'bonus-library-release')
         self.assertEqual(self.flow['concurrency'], {'group': 'bonus-library-release', 'cancel-in-progress': False})
         self.assertIn('test "$GITHUB_REF" = "refs/heads/main"', self.text)

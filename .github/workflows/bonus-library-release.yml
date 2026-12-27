@@ -3,7 +3,8 @@ name: bonus-library-release
 # Release from phone: the owner comments `Release plan` (read-only) or the exact
 # `Release <sha> to production` text on any issue or pull request here. Runs main's
 # release_bonus_library.py with all its gates and its write-once audit record.
-# Never merges, edits code, applies SQL or rolls back.
+# `Rollback plan` / `Rollback to <sha> in production` put an earlier audited release
+# back the same way. Never merges, edits code or applies SQL.
 on:
   issue_comment:
     types: [created]
@@ -20,7 +21,7 @@ jobs:
     if: >-
       github.repository == 'timbrydges/timscodefactory' &&
       github.event.comment.user.id == 214414801 &&
-      startsWith(github.event.comment.body, 'Release ')
+      (startsWith(github.event.comment.body, 'Release ') || startsWith(github.event.comment.body, 'Rollback '))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: bonus-library-release
