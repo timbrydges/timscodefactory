@@ -1,7 +1,8 @@
 name: factory-cloud-runner
 
 # Runs owner-approved Factory tasks without the owner's PC. Does nothing until the
-# owner merges factory/runner/cloud-activation.json. Never merges or releases.
+# owner merges factory/runner/cloud-activation.json. Merges into bonus-library main only
+# when the owner set "auto_merge": true and every gate holds (scripts/auto_merge.py). Never releases.
 on:
   push:
     branches: [main]
@@ -123,6 +124,18 @@ jobs:
           python scripts/cloud_runner.py run --runner-root "$RUNNER_TEMP/factory-runner" \
             --state-dir "$RUNNER_TEMP/state" --bonus-main "$RUNNER_TEMP/bonus-main" \
             --control "$RUNNER_TEMP/control.json"
+
+      - name: Merge fully gated Factory pull requests (owner's auto_merge switch; never releases)
+        if: always() && steps.gate.outputs.active == 'true'
+        shell: bash
+        env:
+          BONUS_LIBRARY_TOKEN: ${{ secrets.FACTORY_BONUS_LIBRARY_TOKEN }}
+          JUST_RAN: ${{ steps.plan.outputs.eligible }}
+        run: |
+          set -euo pipefail
+          # Right after a build, wait for its CI; otherwise the next run picks it up.
+          wait=0; [ "$JUST_RAN" = "true" ] && wait=1500
+          python scripts/auto_merge.py --state-dir "$RUNNER_TEMP/state" --control "$RUNNER_TEMP/control.json" --wait "$wait"
 
       - name: Draft newly ready tasks for the owner's approval
         if: always() && steps.gate.outputs.active == 'true'

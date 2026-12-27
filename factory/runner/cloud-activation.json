@@ -7,6 +7,7 @@
   "max_usd_per_month": "30.00",
   "max_attempts_per_run": 3,
   "publish_approved": true,
+  "auto_merge": true,
   "input_price": "1.00",
   "output_price": "5.00",
   "reviewer_input_price": "4.00",

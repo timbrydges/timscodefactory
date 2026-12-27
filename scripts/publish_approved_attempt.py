@@ -156,7 +156,7 @@ def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=
     message = (f"{packet['specification'].get('objective', 'Factory change')}\n\n"
                f"Factory attempt {attempt_id}; reviewer verdict APPROVE.\n"
                f"Artifact: {digest(raw)}\nReview input: {packet['review_input_digest']}\n"
-               f"Not merged or deployed by the Factory.\n\n"
+               f"Not deployed by the Factory.\n\n"
                f"Factory-Stages: {json.dumps(stages, separators=(',', ':'), sort_keys=True)}\n"
                f"Factory-Total-USD: {total}")
     git('commit', '--quiet', '-m', message)
@@ -166,7 +166,8 @@ def publish(*, attempt_dir, attempt_id, results_file=None, workdir, git_factory=
     pr_url = None
     if open_pr is not None:
         body = (f"{message}\n\nOpened by the Factory after an approved attempt. "
-                "Review it, then decide whether to merge; the Factory never merges or deploys.")
+                "If the owner enabled auto-merge it is merged once CI is green and every gate holds; "
+                "otherwise review it and decide whether to merge. The Factory never deploys.")
         try:
             pr_url = open_pr(title=packet['specification'].get('objective', 'Factory change')[:200],
                              head=branch, body=body)

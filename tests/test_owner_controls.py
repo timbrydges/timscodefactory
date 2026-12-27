@@ -112,6 +112,11 @@ class StatusReportTests(unittest.TestCase):
         self.assertIn('Approved, not yet run: none.', text)
         self.assertIn('Retired tasks (never run): 2.', text)
 
+    def test_auto_merge_switch_is_shown(self):
+        self.assertIn('Auto-merge: off', self.report())
+        self.activation['auto_merge'] = True
+        self.assertIn('Auto-merge: on', self.report())
+
     def test_interrupted_batches_are_reported_until_reconciled(self):
         (self.state / 'inflight').mkdir()
         (self.state / 'inflight' / 'bonus-library-new-task.json').write_text(json.dumps(

@@ -122,7 +122,7 @@ class PublishTests(unittest.TestCase):
         [call] = calls
         self.assertEqual((call['head'], call['title']), ('factory/pagination-005', 'Browse older items'))
         self.assertIn('Factory-Total-USD:', call['body'])
-        self.assertIn('never merges or deploys', call['body'])
+        self.assertIn('The Factory never deploys.', call['body'])
         def broken(**kwargs): raise OSError('offline')
         self.write(packet={'specification': {'objective': 'Second'}})
         result = pub.publish(attempt_dir=self.attempt, attempt_id='pagination-006',
