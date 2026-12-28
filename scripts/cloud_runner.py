@@ -346,6 +346,9 @@ def run(runner_root, state_dir, mains, *, now=None, env=None, git=subprocess.run
                                              in_flight=lambda task, active: state.mark(task, active, now))
 
 
+TASK_FOLDER = re.compile(r'[a-z0-9][a-z0-9-]{2,62}')
+
+
 def materialize_plans(mains, results, costs):
     """Write the ready tasks of owner-approved plans into this checkout (never committed)."""
     import plan_approval
@@ -353,8 +356,25 @@ def materialize_plans(mains, results, costs):
     # An unreadable cost is unknown: count the plan as spent so nothing more runs under it.
     unknown = Decimal(plan_approval.MAX_BUDGET)
     costs = {a: (unknown if c is None else c) for a, c in costs.items()}
-    return plan_approval.materialize(mains, results=results, costs=costs,
-                                     attempt_cap=lambda spec: prepare.attempt_cap(spec, 2))
+    report = plan_approval.materialize(mains, results=results, costs=costs,
+                                       attempt_cap=lambda spec: prepare.attempt_cap(spec, 2))
+    exclude_run_written(t for entry in report for t in entry['written'])
+    return report
+
+
+def exclude_run_written(tasks, root=ROOT):
+    """Keep the checkout clean for the attempt's clean-tree checks: exactly these plan-written
+    task folders are excluded (local to this run's .git; nothing else is hidden)."""
+    lines = [f'/factory/projects/{t}/' for t in tasks if TASK_FOLDER.fullmatch(t)]
+    if not lines:
+        return
+    path = Path(root) / '.git' / 'info' / 'exclude'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    known = set(path.read_text().splitlines()) if path.is_file() else set()
+    with path.open('a') as handle:
+        for line in lines:
+            if line not in known:
+                handle.write(line + '\n')
 
 
 def write_source_configs(runner_root, key_path, attempt_parent, env=None):

@@ -156,6 +156,24 @@ class PlanTests(unittest.TestCase):
         self.assertIsNone(plan_approval.approval_time({'plan_approval': {'feature_id': '../x'}}, run))
 
 
+class CleanCheckoutTests(unittest.TestCase):
+    def test_only_plan_written_folders_are_excluded_from_the_clean_tree_check(self):
+        cloud_runner = load('cloud_runner')
+        with tempfile.TemporaryDirectory() as folder:
+            git(folder, 'init', '-q')
+            for name in ('factory-test-app-upper-words', 'other'):
+                Path(folder, 'factory', 'projects', name).mkdir(parents=True)
+                Path(folder, 'factory', 'projects', name, 'task.json').write_text('{}')
+            cloud_runner.exclude_run_written(['factory-test-app-upper-words', '../x'], root=folder)
+            cloud_runner.exclude_run_written(['factory-test-app-upper-words'], root=folder)
+            status = subprocess.run(['git', '-C', folder, 'status', '--porcelain', '-uall'],
+                                    capture_output=True, text=True, check=True).stdout
+            self.assertEqual(status.strip(), '?? factory/projects/other/task.json')
+            exclude = Path(folder, '.git', 'info', 'exclude').read_text()
+            self.assertEqual(exclude.count('/factory/projects/factory-test-app-upper-words/'), 1)
+            self.assertNotIn('../x', exclude)
+
+
 class OwnerLoopTests(unittest.TestCase):
     def event(self, body):
         return {'action': 'created', 'repository': {'full_name': 'timbrydges/timscodefactory'},
@@ -177,7 +195,7 @@ class OwnerLoopTests(unittest.TestCase):
         text = (ROOT / '.github' / 'workflows' / 'factory-owner-approval.yml').read_text()
         self.assertIn("startsWith(github.event.comment.body, 'Approve plan ')", text)
         runner = (ROOT / '.github' / 'workflows' / 'factory-cloud-runner.yml').read_text()
-        self.assertIn('git clean -fdq factory/projects', runner)
+        self.assertIn('git clean -fdqx factory/projects', runner)
 
 
 if __name__ == '__main__':
