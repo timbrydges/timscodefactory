@@ -1,0 +1,9 @@
+{
+  "approved_by": "tim_brydges",
+  "budget_usd": "6.00",
+  "feature_digest": "sha256:b165e3c36db33205009e6e2f4487011c4906fd319a3ff3b4035d605afeeb7445",
+  "feature_id": "factory-test-app-reverse-word-order",
+  "kind": "factory_plan_approval_v1",
+  "max_attempts_per_task": 2,
+  "repository": "timbrydges/factory-test-app"
+}

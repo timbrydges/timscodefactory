@@ -1,0 +1,60 @@
+{
+  "feature_id": "factory-test-app-reverse-word-order",
+  "repository": "timbrydges/factory-test-app",
+  "budget_usd": "6.00",
+  "max_attempts_per_task": 2,
+  "ideas": [
+    {
+      "idea_id": "reverse-word-order",
+      "objective": "Add a function that reverses the order of words in text.",
+      "requirements": [
+        "Export the named function reverseWords from src/reverse-words.mjs.",
+        "For a string argument, reverseWords splits words on whitespace, reverses their order, and joins them with single spaces.",
+        "reverseWords returns an empty string for empty or whitespace-only input.",
+        "Add tests in tests/reverse-words.test.mjs covering ordinary text, mixed whitespace, and empty or whitespace-only input."
+      ],
+      "allowed_paths": [
+        "src/reverse-words.mjs",
+        "tests/reverse-words.test.mjs"
+      ],
+      "builder_test": "tests/reverse-words.test.mjs",
+      "model": "gpt-6.1-terra",
+      "acceptance": [
+        {
+          "module": "src/reverse-words.mjs",
+          "names": [
+            "reverseWords"
+          ],
+          "type": "exports"
+        },
+        {
+          "function": "reverseWords",
+          "module": "src/reverse-words.mjs",
+          "type": "returns",
+          "args": [
+            "hello world again"
+          ],
+          "expect": "again world hello"
+        },
+        {
+          "function": "reverseWords",
+          "module": "src/reverse-words.mjs",
+          "type": "returns",
+          "args": [
+            "  hello\tworld\n"
+          ],
+          "expect": "world hello"
+        },
+        {
+          "function": "reverseWords",
+          "module": "src/reverse-words.mjs",
+          "type": "returns",
+          "args": [
+            "   "
+          ],
+          "expect": ""
+        }
+      ]
+    }
+  ]
+}
