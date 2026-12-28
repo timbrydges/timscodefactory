@@ -1,0 +1,41 @@
+{
+  "attempt_id": "factory-test-app-reverse-word-order-001",
+  "factory_commit": "33ac5218b022c9a2482cd133b28fcf07387ba921",
+  "outcome": {
+    "entry_id": "factory-test-app-reverse-word-order-001",
+    "result": {
+      "artifact_digest": "sha256:95c57f2a8539255f996ca04ef13f671d9815a017766c3bb1a79cbf7ecd9fc9cf",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:49d5fa58d7fa3b6768333d2cec9be653119bbec9d3fdde8214a9ebb88c90d775",
+      "review_input_digest": "sha256:f6ce94061f1f2239f43c6551f6a30ff7264c358ed107635b1c92741f9c8bb85f",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:b64d1a729bc12b8f66b2fbb63bd3e2480b43b5baa06c80ab3a04b8a1102b83ea"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00350600",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add reverseWords and regression tests for word ordering, whitespace normalization, and empty input."
+    },
+    "qa": {
+      "cost_usd": "0.00409950",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.01484800",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.02245350",
+  "uncertain_max_usd": "0"
+}
