@@ -58,7 +58,8 @@ def advance(feature_id, repo, *, features=FEATURES, intake=INTAKE, fetch=True):
         # large input class (or a split), not the 4 KB new-file guess.
         raw['source_file_bytes'] = {p: sizes[p] for p in [*raw['allowed_paths'], *raw.get('reference_paths', [])]
                                     if p in sizes}
-    plan = task_plan.plan(feature)
+    # A plan's budget and attempt limit are for plan approval; the task plan is the ideas alone.
+    plan = task_plan.plan({k: feature[k] for k in ('feature_id', 'repository', 'ideas') if k in feature})
     merged = merged_tasks(snapshot, plan['tasks'], feature['repository'])
     drafted, waiting = [], []
     for idea in task_plan.next_ready(plan, merged=merged, main_commit=commit, manifest_digest=manifest):

@@ -3,7 +3,7 @@ name: factory-planner
 # The owner comments `Idea for <project>: <plain words>` (or `Idea: ...` for Bonus
 # Library) on any issue or pull request here. One capped drafting call (US$0.25,
 # inside the cloud runner's daily and monthly caps, reserved before the call) turns
-# it into a PENDING_APPROVAL task on a drafts pull request with its approval phrase.
+# it into a one-task plan on a drafts pull request with its `Approve plan` phrase.
 # Nothing is approved, built, merged or released here.
 on:
   issue_comment:
@@ -95,9 +95,9 @@ jobs:
           git push --quiet origin "HEAD:refs/heads/$B"
           python scripts/planner.py body --result "$RUNNER_TEMP/plan.json" --comment-url "$COMMENT_URL" > "$RUNNER_TEMP/body.md"
           task=$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['task'])" "$RUNNER_TEMP/plan.json")
-          url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Factory: approve planned task $task" -f head="$B" \
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Factory: approve plan $task" -f head="$B" \
             -f base=main -F body=@"$RUNNER_TEMP/body.md" --jq .html_url)
-          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="Drafted \`$task\`: $url (comment its approval phrase there, then merge it to build)." > /dev/null
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="Drafted \`$task\`: $url (comment its plan approval phrase there, then merge it; the Factory does the rest)." > /dev/null
 
       - name: Tell the owner why nothing was drafted
         if: failure()

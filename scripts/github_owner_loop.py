@@ -28,6 +28,7 @@ REPOSITORY = 'timbrydges/timscodefactory'
 DRAFT_BRANCH = re.compile(r'factory-drafts/[0-9]{1,20}')
 from factory_runtime import projects  # noqa: E402
 PHRASE = re.compile(r'Approve task (%s) ([0-9a-f]{12})' % projects.task_pattern(short=r'[a-z0-9-]{1,60}'))
+PLAN_PHRASE = re.compile(r'Approve plan ([a-z0-9][a-z0-9-]{2,62}) ([0-9a-f]{12})')
 
 
 def clones(values):
@@ -48,9 +49,10 @@ def draft(repos, features=None):
     folder = Path(features) if features else feature_pipeline.FEATURES
     drafted = []
     for path in sorted(folder.glob('*.json')):
-        repository = json.loads(path.read_bytes()).get('repository')
-        if repository not in repos:
-            continue
+        feature = json.loads(path.read_bytes())
+        repository = feature.get('repository')
+        if repository not in repos or 'budget_usd' in feature:
+            continue  # Plans run under their one plan approval, not per-task phrases.
         result = feature_pipeline.advance(path.stem, repos[repository], features=folder)
         drafted += result['drafted']
     return drafted
@@ -67,7 +69,8 @@ def approval_from_event(event):
     if (event.get('repository') or {}).get('full_name') != REPOSITORY or not issue.get('pull_request'):
         raise ValueError('approvals are taken only on pull requests in this repository')
     body = comment.get('body')
-    match = PHRASE.fullmatch(body.strip()) if type(body) is str else None
+    text = body.strip() if type(body) is str else ''
+    match = PHRASE.fullmatch(text) or PLAN_PHRASE.fullmatch(text)
     if not match:
         raise ValueError('the comment must be exactly one approval phrase')
     return match.group(1), match.group(0)
@@ -82,8 +85,14 @@ def check_branch(pull):
     return head['ref']
 
 
-def approve_comment(event, *, approve=None):
+def approve_comment(event, *, approve=None, approve_plan=None):
     task, phrase = approval_from_event(event)
+    if PLAN_PHRASE.fullmatch(phrase):
+        if approve_plan is None:
+            import plan_approval
+            approve_plan = plan_approval.approve
+        record = approve_plan(task, phrase)
+        return {'status': 'PLAN_APPROVED', 'task': f"plan {task}", 'plan': task, 'budget_usd': record['budget_usd']}
     if approve is None:
         import task_intake
         approve = task_intake.approve
