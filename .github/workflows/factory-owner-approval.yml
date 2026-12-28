@@ -1,7 +1,10 @@
 name: factory-owner-approval
 
-# Records a task approval when the owner comments its exact phrase on a
-# factory-drafts/ pull request. Runs main's code only; never runs, merges or spends.
+# Records a task or plan approval when the owner comments its exact phrase on a
+# factory-drafts/ pull request. Runs main's code only; never runs or spends. For a
+# plan approval only, it then squash-merges that plan's drafts pull request with the
+# owner's narrow merge token, pinned to the approval commit (scripts/approval_merge.py);
+# without the token the owner merges by hand.
 on:
   issue_comment:
     types: [created]
@@ -60,8 +63,29 @@ jobs:
           git -c user.name="factory-owner-approval" -c user.email="factory-owner-approval@users.noreply.github.com" \
             commit --quiet --no-verify -m "Owner-approved $(python -c "import json;print(json.load(open('$RUNNER_TEMP/approved.json'))['task'])") (approval comment)"
           git push --quiet origin "HEAD:refs/heads/$B"
+          git rev-parse HEAD > "$RUNNER_TEMP/approval-head"
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
             -f body="Approval recorded for \`$(python -c "import json;print(json.load(open('$RUNNER_TEMP/approved.json'))['task'])")\`. Merge this pull request to run it (within the cloud runner's caps; a plan runs all its tasks within its budget)." > /dev/null
+
+      - name: Merge the plan's drafts pull request (owner's merge token; plans only)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          FACTORY_APPROVAL_MERGE_TOKEN: ${{ secrets.FACTORY_APPROVAL_MERGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          plan=$(python -c "import json,sys; print(json.load(open(sys.argv[1])).get('plan', ''))" "$RUNNER_TEMP/approved.json")
+          if [ -z "$plan" ]; then exit 0; fi  # Per-task approvals are merged by the owner.
+          git checkout --quiet --detach origin/main  # Run main's merge code, not the drafts branch's.
+          result=$(python scripts/approval_merge.py --pull "$PR" --plan "$plan" --head "$(cat "$RUNNER_TEMP/approval-head")")
+          echo "$result"
+          if [ "$(python -c "import json,sys; print(json.loads(sys.argv[1])['status'])" "$result")" = "MERGED" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="Merged on your approval; the Factory runs the plan now." > /dev/null
+          else
+            reason=$(python -c "import json,sys; print(json.loads(sys.argv[1])['reason'])" "$result")
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="Not merged automatically ($reason). Merge this pull request to run the plan." > /dev/null
+          fi
 
       - name: Report a rejected approval
         if: failure()
