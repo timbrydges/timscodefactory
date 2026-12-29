@@ -1,0 +1,51 @@
+{
+  "approval_phrase_matched": true,
+  "branch": "main",
+  "budget_record": {
+    "app_commit": "754d28bd8cdf4b70b198a6fc896ba94fd188dc1f",
+    "app_dispatch_limit": "40",
+    "app_enabled": true,
+    "app_expires_at": "1796324410",
+    "app_version": "bonus-ai-cover-app-v1",
+    "dispatches": "7",
+    "limit_micro_usd": "2000000",
+    "reserved_micro_usd": "650000"
+  },
+  "dry_run": false,
+  "kind": "bonus_library_release_audit_v1",
+  "migrations": [
+    "supabase/migrations/20261229004725_bridge_youtube_video.sql"
+  ],
+  "previous_audit_digest": "sha256:4d9b8109fae4f5b2be0af772c04eea73c975844d3cf82022a5313e98f34c8578",
+  "previous_release": "754d28bd8cdf4b70b198a6fc896ba94fd188dc1f",
+  "reviewer_verdicts": [
+    {
+      "attempt": "bridge-video-editor-005",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "bridge-video-display-002",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "bridge-video-schema-001",
+      "verdict": "APPROVE"
+    },
+    {
+      "attempt": "youtube-video-helper-001",
+      "verdict": "APPROVE"
+    }
+  ],
+  "sha": "21282560f307b108ebdf1145d01eaf91fb055f8f",
+  "status": "RELEASED",
+  "steps": {
+    "activation": "UPSERTED",
+    "budget": "SET",
+    "deploy": {
+      "deployment": "dpl_9Epf19RRdyfUvbpqtJdgj6FpaD9X",
+      "status": "CREATED",
+      "url": "bonus-library-at36unaz4-tim-brydges-projects.vercel.app"
+    }
+  },
+  "timestamp": "2026-12-29T13:37:39.818677+00:00"
+}
