@@ -126,7 +126,10 @@ def onboard(event, *, registry, github):
     except ValueError as error:
         path.unlink()
         return {'status': 'REFUSED', 'reason': str(error)}
-    return {'status': 'REGISTERED', 'record': record, 'private': bool(data.get('private'))}
+    workflows = github.get(f'/repos/{repo}/contents/.github/workflows')
+    has_ci = isinstance(workflows, list) and any(
+        str(w.get('name', '')).endswith(('.yml', '.yaml')) for w in workflows if isinstance(w, dict))
+    return {'status': 'REGISTERED', 'record': record, 'private': bool(data.get('private')), 'has_ci': has_ci}
 
 
 def reply(result, pull_url=None):
@@ -140,6 +143,9 @@ def reply(result, pull_url=None):
             f"Configure > Repository access > add `{record['repository']}` > Save.",
             "2. **Project token** (secret `FACTORY_BONUS_LIBRARY_TOKEN`): Settings > Developer settings > "
             f"Fine-grained tokens > that token > Edit > Repository access > add `{record['repository']}` > Update.",
+            *([] if result.get('has_ci', True) else [
+                "3. **CI:** the repository has no GitHub Actions workflow. The Factory merges only when at least one "
+                "check is green, so add one that runs the tests on pull requests (for example `npm test`)."]),
             '', f"Then merge the pull request and comment `Plan for {record['name']}: <goal>`.",
         ]) + '\n'
     if result['status'] == 'NEEDS_ACCESS':

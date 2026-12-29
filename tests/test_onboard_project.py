@@ -20,6 +20,8 @@ class FakeGitHub:
             ('timbrydges/shop-site', 'package-lock.json'): b'{}'}
 
     def get(self, path):
+        if path.endswith('/contents/.github/workflows'):
+            return getattr(self, 'workflows', None)
         return self.repos.get(path.removeprefix('/repos/'))
 
     def file(self, repo, path):
@@ -35,6 +37,7 @@ class OnboardTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
         self.registry = Path(tmp.name) / 'projects'
         shutil.copytree(ROOT / 'factory' / 'runner' / 'projects', self.registry)
+        self.before = sorted(p.name for p in self.registry.iterdir())
 
     def run_it(self, body, github=None, **kwargs):
         return onboard.onboard(event(body, **kwargs), registry=self.registry, github=github or FakeGitHub())
@@ -48,6 +51,9 @@ class OnboardTests(unittest.TestCase):
                                   'installation_id': 173585570, 'check_profile': 'nextjs-typescript'})
         text = onboard.reply(result, 'https://github.com/x/pull/1')
         self.assertIn('Repository access > add `timbrydges/shop-site`', text)
+        self.assertFalse(result['has_ci'])
+        self.assertIn('no GitHub Actions workflow', text)
+        self.assertNotIn('no GitHub Actions workflow', onboard.reply({**result, 'has_ci': True}))
         self.assertIn('`Plan for shop-site: <goal>`', text)
 
     def test_profiles_come_only_from_package_json(self):
@@ -62,8 +68,7 @@ class OnboardTests(unittest.TestCase):
             result = self.run_it('Add project timbrydges/shop-site', FakeGitHub(files=files))
             self.assertEqual(result['status'], 'REFUSED')
             self.assertIn(reason, result['reason'])
-        self.assertEqual(sorted(p.name for p in self.registry.iterdir()),
-                         ['bonus-library.json', 'factory-test-app.json'])
+        self.assertEqual(sorted(p.name for p in self.registry.iterdir()), self.before)
 
     def test_refusals_never_write_a_record(self):
         cases = {
@@ -83,8 +88,7 @@ class OnboardTests(unittest.TestCase):
         other_owner = FakeGitHub(repos={'acme/site': {'id': 7, 'full_name': 'acme/site'}})
         self.assertIn('source app installation is unknown', self.run_it('Add project acme/site', other_owner)['reason'])
         self.assertEqual(self.run_it('Add project timbrydges/shop-site', user_id=1), {'status': 'IGNORED'})
-        self.assertEqual(sorted(p.name for p in self.registry.iterdir()),
-                         ['bonus-library.json', 'factory-test-app.json'])
+        self.assertEqual(sorted(p.name for p in self.registry.iterdir()), self.before)
 
     def test_workflow_is_owner_only_and_adds_only_the_record(self):
         text = (ROOT / '.github' / 'workflows' / 'factory-project-onboarding.yml').read_text()
