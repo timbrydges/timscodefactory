@@ -1,0 +1,31 @@
+{
+  "owner_request": "show the number of bonuses on each bridge page card in the dashboard",
+  "repository": "timbrydges/bonus-library",
+  "target_commit": "21282560f307b108ebdf1145d01eaf91fb055f8f",
+  "ideas": [
+    {
+      "idea_id": "bridge-card-bonus-count",
+      "objective": "Show the number of associated bonuses on each dashboard bridge page card.",
+      "requirements": [
+        "Update src/app/dashboard/page.tsx and src/app/dashboard/bridge-page-editor.tsx as needed to supply each bridge page card with the count of its associated bridge_page_bonuses rows, including zero when none exist.",
+        "Render the count on each card in src/app/dashboard/bridge-page-editor.tsx with the visible label \"Bonuses:\".",
+        "Add tests/bridge-card-bonus-count.test.mjs covering cards with zero and multiple bonuses and ensuring each card displays its own count.",
+        "Preserve existing owner-scoped data access and bridge page editing behavior."
+      ],
+      "allowed_paths": [
+        "src/app/dashboard/page.tsx",
+        "src/app/dashboard/bridge-page-editor.tsx",
+        "tests/bridge-card-bonus-count.test.mjs"
+      ],
+      "builder_test": "tests/bridge-card-bonus-count.test.mjs",
+      "acceptance": [
+        {
+          "path": "src/app/dashboard/bridge-page-editor.tsx",
+          "text": "Bonuses:",
+          "type": "source_contains"
+        }
+      ],
+      "model": "gpt-6.1-terra"
+    }
+  ]
+}
