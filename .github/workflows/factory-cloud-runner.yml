@@ -30,6 +30,7 @@ jobs:
     permissions:
       contents: write  # Push the spend ledger (factory-runner-state) and factory-drafts/ branches.
       pull-requests: write  # Open the drafts pull request the owner approves by comment.
+      actions: write  # Start the next run of this workflow after a merge (chain runs).
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -150,7 +151,8 @@ jobs:
           set -euo pipefail
           # Right after a build, wait for its CI; otherwise the next run picks it up.
           wait=0; [ "$JUST_RAN" = "true" ] && wait=1500
-          python scripts/auto_merge.py --state-dir "$RUNNER_TEMP/state" --control "$RUNNER_TEMP/control.json" --wait "$wait"
+          python scripts/auto_merge.py --state-dir "$RUNNER_TEMP/state" --control "$RUNNER_TEMP/control.json" --wait "$wait" \
+            | tee "$RUNNER_TEMP/merged.json"
 
       - name: Draft newly ready tasks for the owner's approval
         if: always() && steps.gate.outputs.active == 'true'
@@ -189,6 +191,23 @@ jobs:
             exit 1
           fi
           echo "$url"
+
+      - name: Chain the next run when this one merged work (dependent tasks start at once)
+        if: always() && steps.gate.outputs.active == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Only after a merge, so every chained run follows real progress; the next run
+          # still checks pause, caps, plan budgets and every merge gate itself.
+          merged=$(python scripts/auto_merge.py merged-count --report "$RUNNER_TEMP/merged.json" 2>/dev/null || echo 0)
+          if [ "$merged" -gt 0 ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/factory-cloud-runner.yml/dispatches" -f ref=main
+            echo "Merged $merged pull request(s); started the next run."
+          else
+            echo "Nothing merged; the next scheduled run continues."
+          fi
 
       - name: Keep run results
         if: always() && steps.gate.outputs.active == 'true'
