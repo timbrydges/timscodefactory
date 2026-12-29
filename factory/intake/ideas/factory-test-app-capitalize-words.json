@@ -1,0 +1,70 @@
+{
+  "idea_id": "capitalize-words",
+  "repository": "timbrydges/factory-test-app",
+  "target_commit": "58bc46551a4f832f6be968708061be9c23cb2767",
+  "source_manifest_digest": "sha256:511a6b815880440ec515271bde904491d314ea6f3f7fc87f5004643daf96a7f1",
+  "objective": "Add a function that capitalizes the first letter of each word.",
+  "requirements": [
+    "Create src/capitalize-words.mjs exporting the pure function capitalizeWords(text).",
+    "Treat each contiguous sequence of ASCII letters as a word; uppercase its first letter and leave all other characters unchanged.",
+    "Re-export capitalizeWords from src/text.mjs using the exact statement \"export { capitalizeWords } from './capitalize-words.mjs';\".",
+    "Add tests/capitalize-words.test.mjs covering multiple words, punctuation, whitespace, existing uppercase letters, and an empty string."
+  ],
+  "allowed_paths": [
+    "src/capitalize-words.mjs",
+    "src/text.mjs",
+    "tests/capitalize-words.test.mjs"
+  ],
+  "builder_test": "tests/capitalize-words.test.mjs",
+  "acceptance": [
+    {
+      "module": "src/capitalize-words.mjs",
+      "names": [
+        "capitalizeWords"
+      ],
+      "type": "exports"
+    },
+    {
+      "function": "capitalizeWords",
+      "module": "src/capitalize-words.mjs",
+      "type": "returns",
+      "args": [
+        "hello world"
+      ],
+      "expect": "Hello World"
+    },
+    {
+      "function": "capitalizeWords",
+      "module": "src/capitalize-words.mjs",
+      "type": "returns",
+      "args": [
+        "hello,  wORLD!\tfoo-bar"
+      ],
+      "expect": "Hello,  WORLD!\tFoo-Bar"
+    },
+    {
+      "function": "capitalizeWords",
+      "module": "src/capitalize-words.mjs",
+      "type": "returns",
+      "args": [
+        ""
+      ],
+      "expect": ""
+    },
+    {
+      "path": "src/text.mjs",
+      "text": "export { capitalizeWords } from './capitalize-words.mjs';",
+      "type": "source_contains"
+    },
+    {
+      "path": "tests/capitalize-words.test.mjs",
+      "text": "capitalizeWords",
+      "type": "source_contains"
+    }
+  ],
+  "source_file_bytes": {
+    "src/text.mjs": 1057
+  },
+  "model": "gpt-6.1-terra",
+  "owner_request": "add a function that capitalizes the first letter of each word"
+}
