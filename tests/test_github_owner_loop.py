@@ -73,8 +73,14 @@ class OwnerLoopTests(unittest.TestCase):
                          "grep -v -E '^(factory/intake/|factory/projects/|MANIFEST\\.sha256$)'",
                          'approve-comment --event "$GITHUB_EVENT_PATH"', 'check-branch'):
             self.assertIn(fragment, approval)
-        for forbidden in ('pull_request_target', '--force', 'secrets.', '/merge', 'gh pr merge'):
+        for forbidden in ('pull_request_target', '--force', '/merge', 'gh pr merge'):
             self.assertNotIn(forbidden, approval)
+        # The only secret is the owner's narrow merge token, in the plan-merge step alone.
+        recording, merging = approval.split('Merge the plan', 1)
+        self.assertNotIn('secrets.', recording)
+        self.assertEqual(approval.count('secrets.'), 1)
+        self.assertIn('${{ secrets.FACTORY_APPROVAL_MERGE_TOKEN }}', merging)
+        self.assertIn('scripts/approval_merge.py', merging)
         runner = (ROOT / '.github' / 'workflows' / 'factory-cloud-runner.yml').read_text()
         self.assertIn('A drafts pull request is already open; not drafting.', runner)
         self.assertIn('github_owner_loop.py draft', runner)
