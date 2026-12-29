@@ -56,7 +56,7 @@ class PlanNoticeTests(unittest.TestCase):
         notice.run({'plans': [entry(plan='factory-test-app-capitalize-words',
                                     repository='timbrydges/factory-test-app', migrations=[])]}, github)
         text = github.posted[0][1]
-        self.assertNotIn('Release plan', text)
+        self.assertIn('`Release plan for factory-test-app`', text)
         self.assertNotIn('Supabase', text)
 
     def test_an_unreadable_report_tells_nothing(self):

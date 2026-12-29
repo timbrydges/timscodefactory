@@ -43,6 +43,13 @@ NOT_A_COMMAND = ('Nothing was done: that is not a release command. Comment exact
                  '(or `Rollback plan`); the reply gives the exact text to release (or roll back).')
 
 
+def _project_command(body):
+    spec = importlib.util.spec_from_file_location('release_project', Path(__file__).with_name('release_project.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.parse(body) is not None
+
+
 def parse(body):
     """('plan',), ('release', approval, migrations) or None. Exact shapes only."""
     lines = [line.strip() for line in (body or '').strip().splitlines() if line.strip()]
@@ -140,6 +147,8 @@ def handle(event, *, repo, audit_dir, db=None, vercel=None):
         return 2, None
     parsed = parse(comment.get('body'))
     if parsed is None:
+        if _project_command(comment.get('body')):
+            return 2, None  # Another project's release (factory-project-release answers it).
         return 2, NOT_A_COMMAND
     db = db or rel.dynamodb()
     if parsed[0] == 'plan':
