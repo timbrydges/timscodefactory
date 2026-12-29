@@ -49,7 +49,7 @@ def gate(pull, files, *, plan, head):
     if base.get('ref') != 'main' or (base.get('repo') or {}).get('full_name') != REPOSITORY:
         return 'the pull request does not target main'
     if source.get('sha') != head:
-        return 'the pull request head is not the approval commit'
+        return HEAD_LAG
     names = {f.get('filename') for f in files}
     if not names or len(files) >= 100 or not names <= allowed_files(plan):
         return 'the pull request changes more than this plan'
@@ -58,14 +58,24 @@ def gate(pull, files, *, plan, head):
     return None
 
 
-def run(github, *, number, plan, head):
-    status, pull = github('GET', f'pulls/{number}')
-    if status != 200:
-        return {'status': 'HELD', 'reason': f'could not read the pull request (HTTP {status})'}
-    status, files = github('GET', f'pulls/{number}/files?per_page=100')
-    if status != 200:
-        return {'status': 'HELD', 'reason': f'could not read the changed files (HTTP {status})'}
-    reason = gate(pull, files, plan=plan, head=head)
+HEAD_LAG = 'the pull request head is not the approval commit'
+
+
+def run(github, *, number, plan, head, tries=12, sleep=None):
+    """GitHub can report the old head for a few seconds after the approval push: wait for it."""
+    import time
+    sleep = time.sleep if sleep is None else sleep
+    for attempt in range(tries):
+        status, pull = github('GET', f'pulls/{number}')
+        if status != 200:
+            return {'status': 'HELD', 'reason': f'could not read the pull request (HTTP {status})'}
+        status, files = github('GET', f'pulls/{number}/files?per_page=100')
+        if status != 200:
+            return {'status': 'HELD', 'reason': f'could not read the changed files (HTTP {status})'}
+        reason = gate(pull, files, plan=plan, head=head)
+        if reason != HEAD_LAG or attempt == tries - 1:
+            break
+        sleep(5)
     if reason:
         return {'status': 'HELD', 'reason': reason}
     status, body = github('PUT', f'pulls/{number}/merge', {

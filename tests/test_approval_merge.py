@@ -43,6 +43,20 @@ class GateTests(unittest.TestCase):
         method, path, body = github.calls[-1]
         self.assertEqual((method, path, body['sha'], body['merge_method']), ('PUT', 'pulls/681/merge', HEAD, 'squash'))
 
+    def test_waits_briefly_for_github_to_report_the_approval_commit(self):
+        stale = pull(head={'ref': 'factory-drafts/123', 'sha': 'c' * 40, 'repo': REPO})
+        github, naps = FakeGitHub(stale), []
+        def nap(seconds):
+            naps.append(seconds)
+            if len(naps) == 2:
+                github.pull = pull()  # GitHub catches up with the push.
+        self.assertEqual(approval_merge.run(github, number=1, plan=PLAN, head=HEAD, sleep=nap)['status'], 'MERGED')
+        self.assertEqual(naps, [5, 5])
+        github, naps = FakeGitHub(stale), []
+        result = approval_merge.run(github, number=1, plan=PLAN, head=HEAD, sleep=naps.append)
+        self.assertEqual((result['status'], len(naps)), ('HELD', 11))
+        self.assertFalse(any(c[0] == 'PUT' for c in github.calls))
+
     def test_anything_else_is_held(self):
         cases = {
             'head moved': pull(head={'ref': 'factory-drafts/123', 'sha': 'c' * 40, 'repo': REPO}),
@@ -54,7 +68,7 @@ class GateTests(unittest.TestCase):
         for name, value in cases.items():
             with self.subTest(name):
                 github = FakeGitHub(value)
-                self.assertEqual(approval_merge.run(github, number=1, plan=PLAN, head=HEAD)['status'], 'HELD')
+                self.assertEqual(approval_merge.run(github, number=1, plan=PLAN, head=HEAD, sleep=lambda s: None)['status'], 'HELD')
                 self.assertFalse(any(c[0] == 'PUT' for c in github.calls))
         for name, files in {'code change': FILES + [{'filename': 'scripts/x.py'}],
                             'another plan': FILES + [{'filename': 'factory/intake/features/other.json'}],
@@ -62,7 +76,7 @@ class GateTests(unittest.TestCase):
                             'task record': FILES + [{'filename': 'factory/projects/x/task.json'}]}.items():
             with self.subTest(name):
                 github = FakeGitHub(files=files)
-                self.assertEqual(approval_merge.run(github, number=1, plan=PLAN, head=HEAD)['status'], 'HELD')
+                self.assertEqual(approval_merge.run(github, number=1, plan=PLAN, head=HEAD, sleep=lambda s: None)['status'], 'HELD')
         self.assertEqual(approval_merge.gate(pull(), FILES, plan='../x', head=HEAD), 'plan id and approval commit required')
 
     def test_refused_merge_and_missing_token_hold(self):
