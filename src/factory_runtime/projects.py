@@ -40,9 +40,6 @@ def _valid(record, name):
             raise ValueError(f'project {name}: {key} must be a positive integer')
     if record['check_profile'] not in PROFILES:
         raise ValueError(f'project {name}: unknown check profile')
-    if record['check_profile'] == 'nextjs-typescript' and name != 'bonus-library':
-        # Its check image bakes in Bonus Library's own npm dependencies.
-        raise ValueError(f'project {name}: nextjs-typescript needs a per-project dependency image (not yet)')
     return record
 
 
@@ -129,8 +126,29 @@ IMAGES = {'nextjs-typescript': 'factory-bonus-checks:ef88df95bc3f',
           'node-test': 'factory-node-checks:' + NODE_BASE.split(':')[1][:12]}
 
 
-def check_image(task_id, registry=None):
-    return IMAGES[split_task(task_id, registry)[0]['check_profile']]
+IMAGE_TAG = re.compile(r'factory-checks-[a-z][a-z0-9-]{1,38}[a-z0-9]:[0-9a-f]{12}')
+CHECK_IMAGES = 'check-images.json'  # In the runner root: {project: tag}, written by the image build.
+
+
+def check_image(task_id, registry=None, runner_root=None):
+    """The sandbox image holding the task's project dependencies.
+
+    npm projects use the per-project image built this run from the project's own
+    package-lock.json (``<runner root>/check-images.json``). Without one, Bonus Library
+    falls back to its pinned image (owner PC); any other npm project fails closed."""
+    record = split_task(task_id, registry)[0]
+    if record['check_profile'] != 'nextjs-typescript':
+        return IMAGES[record['check_profile']]
+    path = Path(runner_root) / CHECK_IMAGES if runner_root else None
+    try:
+        tag = json.loads(path.read_bytes()).get(record['name']) if path else None
+    except (OSError, ValueError, AttributeError):
+        tag = None
+    if type(tag) is str and IMAGE_TAG.fullmatch(tag) and tag.startswith(f"factory-checks-{record['name']}:"):
+        return tag
+    if record['name'] == 'bonus-library':
+        return IMAGES['nextjs-typescript']
+    raise ValueError(f"project {record['name']}: no dependency image was built this run")
 
 
 def source_config_name(task_id, registry=None):

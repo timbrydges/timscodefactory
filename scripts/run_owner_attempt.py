@@ -442,7 +442,7 @@ def main(argv=None, ops=None):
     source = args.pricing_source or f"openai-pricing-{datetime.now(timezone.utc):%Y-%m-%d}-owner-checked"
     options = dict(runner_root=args.runner_root, repair_rounds=args.repair_rounds,
         input_price=args.input_price, output_price=args.output_price, pricing_source=source,
-        image=args.image or projects.check_image(args.task), manifest=args.manifest, hours=args.hours, task=args.task,
+        image=args.image or projects.check_image(args.task, runner_root=args.runner_root), manifest=args.manifest, hours=args.hours, task=args.task,
         reviewer_input_price=args.reviewer_input_price, reviewer_output_price=args.reviewer_output_price,
         qa_input_price=args.qa_input_price, qa_output_price=args.qa_output_price)
     batch_mode = args.max_attempts > 1 or args.max_total_usd is not None or args.publish_approved

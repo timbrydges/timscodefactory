@@ -130,7 +130,15 @@ jobs:
           sudo mount -t tmpfs -o size=256m,mode=0700,uid="$(id -u)",gid="$(id -g)" tmpfs "$R/attempts"
           python scripts/cloud_runner.py source-config --runner-root "$R" \
             --key-path "$RUNNER_TEMP/keys/source-app.pem" --attempt-parent "$R/attempts"
-          python scripts/build_bonus_check_image.py --owner-authorized
+          # Each npm project's dependency image, from its own main's package-lock.json.
+          python -c "import sys; sys.path.insert(0, 'src'); from factory_runtime import projects; print('\n'.join(p['name'] + ' ' + p['repository'] for p in projects.all_projects().values() if p['check_profile'] == 'nextjs-typescript'))" \
+            | while read -r name repo; do
+              dir="$RUNNER_TEMP/mains/${repo#*/}"; [ "$name" = "bonus-library" ] && dir="$RUNNER_TEMP/bonus-main"
+              if [ -d "$dir" ]; then
+                python scripts/build_bonus_check_image.py --owner-authorized --project "$name" --clone "$dir" \
+                  --images "$R/check-images.json"
+              fi
+            done
           if [ -s "$RUNNER_TEMP/project-mains" ]; then
             python scripts/build_bonus_check_image.py --owner-authorized --profile node-test
           fi

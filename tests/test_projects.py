@@ -110,12 +110,61 @@ class ExecutionPathTests(unittest.TestCase):
         self.assertEqual(projects.source_config_name('bonus-library-search'), 'bonus-source-fetch.json')
         self.assertEqual(projects.source_config_name('factory-test-app-x'), 'source-fetch-factory-test-app.json')
 
-    def test_nextjs_profile_is_limited_to_bonus_library_until_per_project_images_exist(self):
+    def test_any_nextjs_project_uses_its_own_dependency_image_or_fails_closed(self):
         tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
-        (Path(tmp.name) / 'other-app.json').write_text(json.dumps(
+        registry, root = Path(tmp.name) / 'registry', Path(tmp.name) / 'root'
+        registry.mkdir(); root.mkdir()
+        (registry / 'other-app.json').write_text(json.dumps(
             record('other-app', 'o/r', check_profile='nextjs-typescript')))
+        (registry / 'bonus-library.json').write_text(json.dumps(
+            record('bonus-library', 'timbrydges/bonus-library', check_profile='nextjs-typescript')))
+        self.assertEqual(set(projects.all_projects(registry)), {'other-app', 'bonus-library'})
+        with self.assertRaises(ValueError):  # No image built this run.
+            projects.check_image('other-app-x', registry, runner_root=root)
+        self.assertEqual(projects.check_image('bonus-library-x', registry, runner_root=root),
+                         'factory-bonus-checks:ef88df95bc3f')  # Owner-PC fallback.
+        (root / 'check-images.json').write_text(json.dumps({
+            'other-app': 'factory-checks-other-app:0123456789ab',
+            'bonus-library': 'factory-checks-other-app:0123456789ab'}))  # Another project's tag.
+        self.assertEqual(projects.check_image('other-app-x', registry, runner_root=root),
+                         'factory-checks-other-app:0123456789ab')
+        self.assertEqual(projects.check_image('bonus-library-x', registry, runner_root=root),
+                         'factory-bonus-checks:ef88df95bc3f')
+        (root / 'check-images.json').write_text(json.dumps({'other-app': 'evil; rm -rf /'}))
         with self.assertRaises(ValueError):
-            projects.all_projects(tmp.name)
+            projects.check_image('other-app-x', registry, runner_root=root)
+
+    def test_project_image_is_built_from_its_own_lockfile(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('build_image', ROOT / 'scripts' / 'build_bonus_check_image.py')
+        build = importlib.util.module_from_spec(spec); spec.loader.exec_module(build)
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        clone, work, images = Path(tmp.name) / 'clone', Path(tmp.name) / 'work', Path(tmp.name) / 'images.json'
+        clone.mkdir(); work.mkdir()
+        (clone / 'package.json').write_text('{"name": "x"}')
+        (clone / 'package-lock.json').write_text('{"lockfileVersion": 3}')
+        calls = []
+        def runner(args, **kw):
+            calls.append(args)
+            return 'sha256:' + 'a' * 64 if args[:3] == ['docker', 'image', 'inspect'] else ''
+        base = 'node@sha256:' + 'b' * 64
+        result = build.build_project(name='other-app', clone=clone, base=base, images=images, workdir=work,
+                                     runner=runner, out=lambda *_: None)
+        import hashlib
+        tag = 'factory-checks-other-app:' + hashlib.sha256(b'{"lockfileVersion": 3}').hexdigest()[:12]
+        self.assertEqual(result['tag'], tag)
+        self.assertEqual(json.loads(images.read_text()), {'other-app': tag})
+        self.assertIn('npm ci --ignore-scripts', (work / 'context' / 'Dockerfile').read_text())
+        (clone / 'package-lock.json').unlink()
+        work2 = Path(tmp.name) / 'work2'; work2.mkdir()
+        with self.assertRaises(ValueError):
+            build.build_project(name='other-app', clone=clone, base=base, images=images, workdir=work2, runner=runner)
+
+    def test_runner_builds_each_npm_project_image_into_the_runner_root(self):
+        text = (ROOT / '.github' / 'workflows' / 'factory-cloud-runner.yml').read_text()
+        self.assertIn("p['check_profile'] == 'nextjs-typescript'", text)
+        self.assertIn('--project "$name" --clone "$dir"', text)
+        self.assertIn('--images "$R/check-images.json"', text)
 
     def test_composition_binds_the_task_to_its_registered_repository(self):
         from types import SimpleNamespace
