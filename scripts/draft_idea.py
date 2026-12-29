@@ -44,15 +44,20 @@ class Pricing:
         return self.value
 
 
-def invoker(model_id, input_price, output_price):
+PLAN_REQUEST_BYTES, PLAN_OUTPUT_TOKENS = 80000, 16000  # Worst case 80000 x $4/M + 16000 x $20/M < US$0.75.
+
+
+def invoker(model_id, input_price, output_price, workload='idea_drafting'):
     _, ceiling = approved_models.resolve({'model': model_id})
     if Decimal(input_price) > ceiling['input'] or Decimal(output_price) > ceiling['output']:
         raise ValueError('price exceeds the approved maximum for this model')
+    plan = workload == 'plan_drafting'
+    size, tokens = (PLAN_REQUEST_BYTES, PLAN_OUTPUT_TOKENS) if plan else (REQUEST_BYTES, OUTPUT_TOKENS)
     return OpenAIResponsesProviderInvoker(EnvironmentProviderCredentialLeaseSource(),
         Pricing(model_id, input_price, output_price),
-        DirectOpenAITransport(enabled=True, max_request_bytes=REQUEST_BYTES),
-        policy=OpenAIProviderPolicy(live_enabled=True, workload='idea_drafting', timeout_seconds=180,
-            max_request_bytes=REQUEST_BYTES, max_output_tokens=OUTPUT_TOKENS, reasoning_effort='low'))
+        DirectOpenAITransport(enabled=True, max_request_bytes=size),
+        policy=OpenAIProviderPolicy(live_enabled=True, workload=workload, timeout_seconds=180,
+            max_request_bytes=size, max_output_tokens=tokens, reasoning_effort='low'))
 
 
 def main(argv=None):

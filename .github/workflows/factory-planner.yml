@@ -1,10 +1,11 @@
 name: factory-planner
 
-# The owner comments `Idea for <project>: <plain words>` (or `Idea: ...` for Bonus
-# Library) on any issue or pull request here. One capped drafting call (US$0.25,
-# inside the cloud runner's daily and monthly caps, reserved before the call) turns
-# it into a one-task plan on a drafts pull request with its `Approve plan` phrase.
-# Nothing is approved, built, merged or released here.
+# The owner comments, on any issue or pull request here, `Idea for <project>: ...`
+# (one task; drafting cap US$0.25) or `Plan for <project>: <goal>` (1-6 ordered tasks,
+# any database step shown as exact SQL the owner applies; cap US$0.75). `Idea:` and
+# `Plan:` mean Bonus Library. The cap is reserved in the cloud runner's daily and
+# monthly ledger before the call. The result is a plan on a drafts pull request with
+# its `Approve plan` phrase. Nothing is approved, built, merged or released here.
 on:
   issue_comment:
     types: [created]
@@ -21,7 +22,8 @@ jobs:
     if: >-
       github.repository == 'timbrydges/timscodefactory' &&
       github.event.comment.user.id == 214414801 &&
-      (startsWith(github.event.comment.body, 'Idea for ') || startsWith(github.event.comment.body, 'Idea:'))
+      (startsWith(github.event.comment.body, 'Idea for ') || startsWith(github.event.comment.body, 'Idea:') ||
+       startsWith(github.event.comment.body, 'Plan for ') || startsWith(github.event.comment.body, 'Plan:'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: factory-cloud
