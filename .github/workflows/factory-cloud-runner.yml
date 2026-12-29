@@ -104,7 +104,15 @@ jobs:
           set -euo pipefail
           python scripts/cloud_runner.py plan --runner-root "$RUNNER_TEMP/factory-runner" \
             --state-dir "$RUNNER_TEMP/state" --bonus-main "$RUNNER_TEMP/bonus-main" \
-            --control "$RUNNER_TEMP/control.json" $(cat "$RUNNER_TEMP/project-mains")
+            --control "$RUNNER_TEMP/control.json" $(cat "$RUNNER_TEMP/project-mains") \
+            | tee "$RUNNER_TEMP/plans.json"
+
+      - name: Tell the owner once when a whole plan has merged (comment only; never releases)
+        if: always() && steps.gate.outputs.active == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/plan_notice.py --report "$RUNNER_TEMP/plans.json"
 
       - name: Prepare the sandbox and private source access
         if: steps.plan.outputs.eligible == 'true'

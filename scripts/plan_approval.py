@@ -152,6 +152,10 @@ def materialize(mains, *, results, costs, attempt_cap, features=FEATURES, approv
             tasks = [feature_pipeline.task_id(t, repository) for t in advanced['order']]
             spent = plan_spent(tasks, costs)
             entry['spent_usd'] = str(spent)
+            entry['repository'] = repository
+            entry['complete'] = set(advanced['order']) <= set(advanced['merged'])
+            entry['migrations'] = sorted(p for i in feature['ideas'] for p in i.get('reference_files', {})
+                                         if p.startswith('supabase/migrations/'))
             for drafted in advanced['drafted']:
                 task = drafted['task']
                 record = json.loads((Path(scratch) / f'{task}.json').read_bytes())
