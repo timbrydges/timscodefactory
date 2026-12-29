@@ -74,9 +74,11 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.BONUS_LIBRARY_VERCEL_TOKEN }}
         run: |
           set -uo pipefail
+          # GitHub runs bash with -e: capture the exit code so a stopped release still
+          # keeps its audit record and replies (1 = stopped, 2 = not a release comment).
+          code=0
           python scripts/release_from_comment.py --event "$GITHUB_EVENT_PATH" --repo "$RUNNER_TEMP/bonus-library" \
-            --audit-dir "$RUNNER_TEMP/audit/release-audit" --reply "$RUNNER_TEMP/reply.md"
-          code=$?
+            --audit-dir "$RUNNER_TEMP/audit/release-audit" --reply "$RUNNER_TEMP/reply.md" || code=$?
           rm -f "$RUNNER_TEMP/keys/git-credentials"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           test "$code" -ne 1
