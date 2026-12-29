@@ -39,12 +39,17 @@ rel = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rel)
 
 
+NOT_A_COMMAND = ('Nothing was done: that is not a release command. Comment exactly `Release plan` '
+                 '(or `Rollback plan`); the reply gives the exact text to release (or roll back).')
+
+
 def parse(body):
     """('plan',), ('release', approval, migrations) or None. Exact shapes only."""
     lines = [line.strip() for line in (body or '').strip().splitlines() if line.strip()]
-    if lines == [PLAN]:
+    # The read-only plans accept any letter case; releases and rollbacks stay exact.
+    if [line.lower() for line in lines] == [PLAN.lower()]:
         return ('plan',)
-    if lines == [ROLLBACK_PLAN]:
+    if [line.lower() for line in lines] == [ROLLBACK_PLAN.lower()]:
         return ('rollback_plan',)
     if len(lines) == 1 and ROLLBACK.fullmatch(lines[0]):
         return ('rollback', lines[0])
@@ -135,7 +140,7 @@ def handle(event, *, repo, audit_dir, db=None, vercel=None):
         return 2, None
     parsed = parse(comment.get('body'))
     if parsed is None:
-        return 2, None
+        return 2, NOT_A_COMMAND
     db = db or rel.dynamodb()
     if parsed[0] == 'plan':
         try:

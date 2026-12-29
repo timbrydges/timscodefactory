@@ -62,6 +62,11 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(rfc.parse(f'Release {sha} to production\nMigrations applied: a.sql b.sql'),
                          ('release', f'Release {sha} to production', ['a.sql', 'b.sql']))
         self.assertEqual(rfc.parse('Rollback plan'), ('rollback_plan',))
+        # Read-only plans accept any case; releases and rollbacks stay exact.
+        self.assertEqual(rfc.parse('release plan'), ('plan',))
+        self.assertEqual(rfc.parse(' ROLLBACK PLAN '), ('rollback_plan',))
+        self.assertIsNone(rfc.parse(f'release {sha} to production'))
+        self.assertIsNone(rfc.parse(f'rollback to {sha} in production'))
         self.assertEqual(rfc.parse(f'Rollback to {sha} in production'), ('rollback', f'Rollback to {sha} in production'))
         for body in ['Rollback', 'Rollback plan now', f'Rollback to {sha[:12]} in production',
                      f'Rollback to {sha} in production\nMigrations applied: a.sql', f'Please Rollback to {sha} in production']:
@@ -100,7 +105,8 @@ class HandleTests(unittest.TestCase):
 
     def test_non_owner_and_other_comments_do_nothing(self):
         self.assertEqual(self.handle('Release plan', user_id=1), (2, None))
-        self.assertEqual(self.handle('Looks good'), (2, None))
+        self.assertEqual(self.handle('Looks good'), (2, rfc.NOT_A_COMMAND))
+        self.assertIn('Release plan', rfc.NOT_A_COMMAND)
         self.assertFalse(self.audit.exists())
 
     def test_plan_is_read_only_and_gives_the_exact_release_text(self):
@@ -266,3 +272,11 @@ class RoleTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WorkflowExitCodeTests(unittest.TestCase):
+    def test_the_exit_code_is_captured_under_bash_e(self):
+        text = (Path(__file__).resolve().parents[1] / '.github' / 'workflows' / 'bonus-library-release.yml').read_text()
+        step = text.split('- name: Plan or release')[1].split('- name:')[0]
+        self.assertIn('--reply "$RUNNER_TEMP/reply.md" || code=$?', step)
+        self.assertIn('test "$code" -ne 1', step)
