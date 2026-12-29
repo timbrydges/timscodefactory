@@ -149,7 +149,14 @@ class PlanTests(unittest.TestCase):
         path = self.clone / task_intake.acceptance_path('factory-test-app-upper-words')
         path.parent.mkdir(parents=True); path.write_text('// merged\n')
         self.commit_main()
-        self.assertEqual(self.materialize()[0]['written'], ['factory-test-app-lower-words'])
+        report = self.materialize()[0]
+        self.assertEqual(report['written'], ['factory-test-app-lower-words'])
+        self.assertFalse(report['complete'])
+        path = self.clone / task_intake.acceptance_path('factory-test-app-lower-words')
+        path.write_text('// merged\n')
+        self.commit_main()
+        report = self.materialize()[0]
+        self.assertEqual((report['written'], report['complete'], report['migrations']), ([], True, []))
 
     def test_a_plan_that_cannot_be_drafted_is_held_alone(self):
         self.approve()
