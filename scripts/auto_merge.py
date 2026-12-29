@@ -226,7 +226,22 @@ def _consider(github, pr, state_dir, retired, repository):
     return entry
 
 
+def merged_count(report_path):
+    """How many pull requests a printed run report says were merged; unreadable counts as none."""
+    try:
+        report = json.loads(Path(report_path).read_text())
+        return sum(1 for p in report.get('pull_requests', []) if p.get('verdict') == 'MERGED')
+    except (OSError, ValueError, AttributeError, TypeError):
+        return 0
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ['merged-count']:
+        counter = argparse.ArgumentParser(prog='auto_merge.py merged-count')
+        counter.add_argument('--report', required=True)
+        print(merged_count(counter.parse_args(argv[1:]).report))
+        return 0
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--state-dir', required=True)
     parser.add_argument('--control', required=True)

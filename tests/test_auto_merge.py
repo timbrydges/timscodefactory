@@ -227,3 +227,23 @@ class AutoMergeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ChainRunTests(unittest.TestCase):
+    def test_merged_count_reads_the_printed_report(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'merged.json'
+            path.write_text(json.dumps({'status': 'CHECKED', 'pull_requests': [
+                {'verdict': 'MERGED'}, {'verdict': 'HOLD'}, {'verdict': 'MERGED'}]}))
+            self.assertEqual(am.merged_count(path), 2)
+            path.write_text('not json')
+            self.assertEqual(am.merged_count(path), 0)
+            self.assertEqual(am.merged_count(Path(folder) / 'missing.json'), 0)
+
+    def test_workflow_chains_only_after_a_merge(self):
+        text = (ROOT / '.github' / 'workflows' / 'factory-cloud-runner.yml').read_text()
+        step = text.split('Chain the next run')[1].split('- name:')[0]
+        self.assertIn('if [ "$merged" -gt 0 ]', step)
+        self.assertIn('actions/workflows/factory-cloud-runner.yml/dispatches', step)
+        self.assertIn('actions: write', text)
