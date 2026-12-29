@@ -1,0 +1,9 @@
+{
+  "approved_by": "tim_brydges",
+  "budget_usd": "6.00",
+  "feature_digest": "sha256:68450f2eccfd5a11f1343b2faeb1797abcaeff1f65591baa8f6e9d65ba8b24e0",
+  "feature_id": "factory-onboarding-test-add-average-plan",
+  "kind": "factory_plan_approval_v1",
+  "max_attempts_per_task": 2,
+  "repository": "timbrydges/factory-onboarding-test"
+}

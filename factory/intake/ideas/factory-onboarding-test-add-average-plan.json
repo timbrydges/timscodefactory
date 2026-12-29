@@ -1,0 +1,65 @@
+{
+  "owner_request": "add an average function that returns the mean of a list of numbers, or 0 for an empty list",
+  "repository": "timbrydges/factory-onboarding-test",
+  "target_commit": "00899b665af8f5f91ceda4ffde04c69c903f8ea6",
+  "ideas": [
+    {
+      "idea_id": "add-average",
+      "objective": "Add a function that calculates the mean of a list of numbers.",
+      "requirements": [
+        "Export a named function `average` from `src/average.mjs`.",
+        "For a nonempty array of numbers, `average` returns the sum divided by the array length; for an empty array, it returns 0.",
+        "Add `tests/average.test.mjs` covering empty, nonempty, negative, and fractional-mean cases."
+      ],
+      "allowed_paths": [
+        "src/average.mjs",
+        "tests/average.test.mjs"
+      ],
+      "builder_test": "tests/average.test.mjs",
+      "acceptance": [
+        {
+          "module": "src/average.mjs",
+          "names": [
+            "average"
+          ],
+          "type": "exports"
+        },
+        {
+          "function": "average",
+          "module": "src/average.mjs",
+          "type": "returns",
+          "args": [
+            [
+              2,
+              4,
+              6
+            ]
+          ],
+          "expect": 4
+        },
+        {
+          "function": "average",
+          "module": "src/average.mjs",
+          "type": "returns",
+          "args": [
+            []
+          ],
+          "expect": 0
+        },
+        {
+          "function": "average",
+          "module": "src/average.mjs",
+          "type": "returns",
+          "args": [
+            [
+              -2,
+              3
+            ]
+          ],
+          "expect": 0.5
+        }
+      ],
+      "model": "gpt-6.1-terra"
+    }
+  ]
+}
