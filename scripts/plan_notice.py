@@ -20,6 +20,16 @@ PLAN_ID = re.compile(r'[a-z0-9][a-z0-9-]{2,79}')
 RELEASABLE = {'timbrydges/bonus-library'}  # Projects with the owner's release-from-comment workflow.
 
 
+def project_name(repo):
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+    from factory_runtime import projects
+    try:
+        return projects.by_repository(repo)['name']
+    except (ValueError, KeyError):
+        return repo.split('/')[1]
+
+
 def marker(plan):
     return f'<!-- factory-plan-complete:{plan} -->'
 
@@ -31,11 +41,9 @@ def body(entry):
     if entry.get('migrations'):
         lines += ['', 'Database changes in this plan (run each in Supabase SQL Editor before releasing, '
                   'if you have not already):'] + [f'- `{m}`' for m in entry['migrations']]
-    if repo in RELEASABLE:
-        lines += ['', 'To release: comment `Release plan` on this pull request; the reply gives the exact '
-                  'release text.']
-    else:
-        lines += ['', 'This project has no Factory release step; ship it the usual way.']
+    command = 'Release plan' if repo in RELEASABLE else f"Release plan for {project_name(repo)}"
+    lines += ['', f'To release: comment `{command}` on this pull request; the reply gives the exact '
+              'release text (projects need a Vercel project imported from their GitHub repository).']
     return '\n'.join(lines) + '\n'
 
 

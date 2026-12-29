@@ -1,0 +1,142 @@
+name: factory-project-release
+
+# Releases for any registered project hosted on Vercel (Bonus Library keeps
+# bonus-library-release). The owner comments, on any issue or pull request here:
+# `Release plan for <project>` / `Rollback plan for <project>` (read-only), the exact
+# `Release <project> <sha> to production` text, or `Rollback <project> to <sha> in production`.
+# Job `facts` reads the project's main with the Factory's project token; job `release`
+# checks every gate again and deploys with the Vercel token. Never merges, edits code
+# or applies SQL; each release or rollback writes a write-once audit record.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-project-release
+  cancel-in-progress: false
+
+jobs:
+  facts:
+    if: >-
+      github.repository == 'timbrydges/timscodefactory' &&
+      github.event.comment.user.id == 214414801 &&
+      (startsWith(github.event.comment.body, 'Release ') || startsWith(github.event.comment.body, 'Rollback '))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: factory-cloud
+    outputs:
+      facts: ${{ steps.facts.outputs.facts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: python -m pip install --require-hashes -r requirements-ci.txt
+
+      - name: Read the project's main and its audit records
+        id: facts
+        shell: bash
+        env:
+          PROJECT_TOKEN: ${{ secrets.FACTORY_BONUS_LIBRARY_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          repo=$(python scripts/release_project.py target --event "$GITHUB_EVENT_PATH")
+          if [ -z "$repo" ]; then
+            # Not a registered project's command (e.g. Bonus Library's own): facts say so.
+            python scripts/release_project.py facts --event "$GITHUB_EVENT_PATH" --repo . \
+              --audit-dir "$RUNNER_TEMP/none" --out "$RUNNER_TEMP/facts.json"
+          else
+            umask 077; mkdir -p "$RUNNER_TEMP/keys"
+            printf 'https://x-access-token:%s@github.com\n' "$PROJECT_TOKEN" > "$RUNNER_TEMP/keys/git-credentials"
+            git clone --quiet -c credential.helper="store --file=$RUNNER_TEMP/keys/git-credentials" \
+              "https://github.com/$repo.git" "$RUNNER_TEMP/project"
+            rm -rf "$RUNNER_TEMP/keys"
+            git -C "$RUNNER_TEMP/project" config --unset-all credential.helper || true
+            mkdir -p "$RUNNER_TEMP/audit"
+            if git fetch --quiet origin factory-release-audit; then
+              git archive FETCH_HEAD release-audit 2>/dev/null | tar -x -C "$RUNNER_TEMP/audit" || true
+            fi
+            python scripts/release_project.py facts --event "$GITHUB_EVENT_PATH" --repo "$RUNNER_TEMP/project" \
+              --audit-dir "$RUNNER_TEMP/audit/release-audit" --out "$RUNNER_TEMP/facts.json"
+          fi
+          # A comment for Bonus Library (or no command at all) ends here: no deploy job starts.
+          if python -c "import json,sys; sys.exit(json.load(open(sys.argv[1]))['status'] == 'IGNORED')" "$RUNNER_TEMP/facts.json"; then
+            echo "facts=$(base64 -w0 "$RUNNER_TEMP/facts.json")" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: facts
+    if: needs.facts.outputs.facts != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: bonus-library-release
+    permissions:
+      contents: write  # Push audit records to the factory-release-audit branch only.
+      issues: write  # Reply to the owner's comment.
+      pull-requests: write  # Reply when the comment is on a pull request.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: python -m pip install --require-hashes -r requirements-ci.txt
+
+      - name: Check every gate and deploy
+        id: release
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.BONUS_LIBRARY_VERCEL_TOKEN }}
+          FACTS: ${{ needs.facts.outputs.facts }}
+        run: |
+          set -uo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          printf '%s' "$FACTS" | base64 -d > "$RUNNER_TEMP/facts.json"
+          if git fetch --quiet origin factory-release-audit; then
+            git worktree add --quiet -B factory-release-audit "$RUNNER_TEMP/audit" FETCH_HEAD
+          else
+            git worktree add --quiet --orphan -b factory-release-audit "$RUNNER_TEMP/audit"
+          fi
+          code=0
+          python scripts/release_project.py act --facts "$RUNNER_TEMP/facts.json" \
+            --audit-dir "$RUNNER_TEMP/audit/release-audit" --reply "$RUNNER_TEMP/reply.md" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          test "$code" -ne 1
+
+      - name: Keep the audit record (write-once, never force-pushed)
+        if: always() && steps.release.outputs.code != ''
+        shell: bash
+        working-directory: ${{ runner.temp }}/audit
+        run: |
+          set -euo pipefail
+          git add release-audit 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git -c user.name="factory-project-release" -c user.email="factory-project-release@users.noreply.github.com" \
+            commit --quiet --no-verify -m "Project release audit record (comment ${{ github.event.comment.id }})"
+          git push --quiet origin HEAD:refs/heads/factory-release-audit
+
+      - name: Reply to the owner
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          [ -s "$RUNNER_TEMP/reply.md" ] || exit 0
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -F body=@"$RUNNER_TEMP/reply.md" > /dev/null
