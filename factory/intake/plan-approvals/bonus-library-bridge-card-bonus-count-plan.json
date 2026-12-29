@@ -1,0 +1,9 @@
+{
+  "approved_by": "tim_brydges",
+  "budget_usd": "6.00",
+  "feature_digest": "sha256:c48abb649f9a48e5c7b5ad99d7dfe967e0837075048d475ccdcdf8621f302531",
+  "feature_id": "bonus-library-bridge-card-bonus-count-plan",
+  "kind": "factory_plan_approval_v1",
+  "max_attempts_per_task": 2,
+  "repository": "timbrydges/bonus-library"
+}
