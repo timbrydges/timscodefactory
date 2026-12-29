@@ -326,7 +326,7 @@ def run(runner_root, state_dir, mains, *, now=None, env=None, git=subprocess.run
     results, interrupted = state.results(), state.interrupted()
     plans = []
     if approved is None:
-        plans = materialize_plans(mains, results, state.costs())
+        plans = materialize_plans(mains, results, state.costs(), factory_commits(state.state / 'results'))
         approved = unattended.approved_tasks()
     tasks = eligible_tasks(
         activation, approved=approved, results=results, interrupted=interrupted,
@@ -349,17 +349,35 @@ def run(runner_root, state_dir, mains, *, now=None, env=None, git=subprocess.run
 TASK_FOLDER = re.compile(r'[a-z0-9][a-z0-9-]{2,62}')
 
 
-def materialize_plans(mains, results, costs):
+def materialize_plans(mains, results, costs, commits=None):
     """Write the ready tasks of owner-approved plans into this checkout (never committed)."""
     import plan_approval
     import prepare_development_attempt as prepare
     # An unreadable cost is unknown: count the plan as spent so nothing more runs under it.
     unknown = Decimal(plan_approval.MAX_BUDGET)
     costs = {a: (unknown if c is None else c) for a, c in costs.items()}
+    # A plan's attempt limit counts attempts on this Factory commit. Factory main changes
+    # only by the owner's merge, so a held task gets fresh attempts only after the owner
+    # merges a Factory fix, and always inside the plan's approved budget.
+    if commits is not None:
+        head = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], capture_output=True,
+                              text=True, check=False).stdout.strip()
+        results = {a: s for a, s in results.items() if commits.get(a) == head}
     report = plan_approval.materialize(mains, results=results, costs=costs,
                                        attempt_cap=lambda spec: prepare.attempt_cap(spec, 2))
     exclude_run_written(t for entry in report for t in entry['written'])
     return report
+
+
+def factory_commits(folder):
+    """{attempt id: the Factory commit it ran on}, from the kept attempt summaries."""
+    found, folder = {}, Path(folder)
+    for path in sorted(folder.glob('*.json')) if folder.is_dir() else ():
+        try:
+            found[path.stem] = json.loads(path.read_text()).get('factory_commit')
+        except (OSError, ValueError, AttributeError):
+            found[path.stem] = None
+    return found
 
 
 def exclude_run_written(tasks, root=ROOT):

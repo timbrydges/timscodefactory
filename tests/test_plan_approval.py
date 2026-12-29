@@ -119,6 +119,29 @@ class PlanTests(unittest.TestCase):
         self.commit_main()
         self.assertEqual(self.materialize()[0]['written'], ['factory-test-app-lower-words'])
 
+    def test_a_dependent_task_reads_its_dependencies_source_and_knows_its_attempts(self):
+        self.approve()
+        (self.clone / 'src').mkdir(exist_ok=True)
+        (self.clone / 'src' / 'upper.mjs').write_text('export function upperwords(s) { return s; }\n')
+        path = self.clone / task_intake.acceptance_path('factory-test-app-upper-words')
+        path.parent.mkdir(parents=True); path.write_text('// merged\n')
+        self.commit_main()
+        report = self.materialize(results={'factory-test-app-lower-words-001': 'STOPPED'},
+                                  costs={'factory-test-app-lower-words-001': Decimal('0.01')})
+        self.assertEqual(report[0]['written'], ['factory-test-app-lower-words'])
+        folder = self.projects / 'factory-test-app-lower-words'
+        record = json.loads((folder / 'intake.json').read_text())
+        task = json.loads((folder / 'task.json').read_text())
+        self.assertTrue(task_intake.verify_approved(record, task))
+        self.assertEqual(record['task']['reference_paths'], ['src/upper.mjs'])
+        self.assertEqual(record['plan_approval']['attempts_left'], 1)
+        runner = load('unattended_runner')
+        self.assertEqual(runner.plan_attempts_left(folder / 'intake.json'), 1)
+        self.assertEqual(runner.plan_attempts_left(folder / 'missing.json'), 10 ** 6)
+        record['plan_approval'].pop('attempts_left')
+        (folder / 'intake.json').write_text(json.dumps(record))
+        self.assertEqual(runner.plan_attempts_left(folder / 'intake.json'), 0)
+
     def test_budget_and_attempt_limits_hold_tasks_for_the_owner(self):
         self.approve()
         report = self.materialize(costs={'factory-test-app-upper-words-001': Decimal('3.50')},
@@ -200,3 +223,13 @@ class OwnerLoopTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FactoryCommitTests(unittest.TestCase):
+    def test_plan_attempts_count_only_on_the_current_factory_commit(self):
+        cloud_runner = load('cloud_runner')
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'a-001.json').write_text(json.dumps({'factory_commit': 'old'}))
+            Path(folder, 'a-002.json').write_text('not json')
+            self.assertEqual(cloud_runner.factory_commits(folder), {'a-001': 'old', 'a-002': None})
+            self.assertEqual(cloud_runner.factory_commits(Path(folder) / 'missing'), {})

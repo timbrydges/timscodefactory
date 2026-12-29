@@ -149,6 +149,23 @@ def task_list(activation):
     return approved_tasks() if activation['tasks'] == 'approved' else list(activation['tasks'])
 
 
+def plan_attempts_left(intake_path):
+    """Attempts a plan-approved task may still use in this run (its plan's limit).
+
+    Tasks without a plan approval are not limited here; a plan record without a valid
+    count gets none, so a plan can never run past its approved attempts."""
+    try:
+        plan = json.loads(Path(intake_path).read_bytes()).get('plan_approval')
+    except FileNotFoundError:
+        return 10 ** 6
+    except (OSError, ValueError, AttributeError):
+        return 0
+    if not plan:
+        return 10 ** 6
+    left = plan.get('attempts_left')
+    return left if type(left) is int and left >= 0 else 0
+
+
 def _spec(task):
     path = ROOT / 'factory' / 'projects' / task / 'task.json'
     return json.loads(path.read_bytes()) if path.is_file() else {}
@@ -268,10 +285,15 @@ def run_once(root, *, env=None, now=None, invoke=None, client=None, out=print, p
                 results.append({'task': task, 'status': 'BLOCKED',
                                 'reason': f'activation record needs {missing_prices[0]}'})
                 break
-            budget = min(remaining, cap * activation['max_attempts_per_run'])
+            attempts = min(activation['max_attempts_per_run'],
+                           plan_attempts_left(prepare.task_path(task).parent / 'intake.json'))
+            if attempts < 1:
+                results.append({'task': task, 'status': 'PLAN_ATTEMPT_LIMIT'})
+                continue
+            budget = min(remaining, cap * attempts)
             args = ['--owner-authorized', '--non-interactive', '--runner-root', str(root), '--task', task,
                     '--input-price', activation['input_price'], '--output-price', activation['output_price'],
-                    '--max-attempts', str(activation['max_attempts_per_run']), '--max-total-usd', str(budget)]
+                    '--max-attempts', str(attempts), '--max-total-usd', str(budget)]
             if 'reviewer_model' in spec:
                 args += ['--reviewer-input-price', activation['reviewer_input_price'],
                          '--reviewer-output-price', activation['reviewer_output_price']]
