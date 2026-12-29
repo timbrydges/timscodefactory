@@ -1,0 +1,41 @@
+{
+  "attempt_id": "factory-onboarding-test-add-average-001",
+  "factory_commit": "67478ac2a4f1348a7438a85d084407b3c2264bf0",
+  "outcome": {
+    "entry_id": "factory-onboarding-test-add-average-001",
+    "result": {
+      "artifact_digest": "sha256:8d3b71e1b8ea8f8f1f95c26e30a378f93794bfac0bd73dd5fff372a60698ac02",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:33e3ed6e26b9f350362998efe6ed286fb6d73195b078127772902978d28eddf9",
+      "review_input_digest": "sha256:58fdaaf778cc48ba735983c50a514c8f645d7f16207705c0d6abd13199f59430",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:7e49e2dec194dabd200757f299bfa1462ef051282216282f7883c5212b5d9c38"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00344100",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add the named average function and regression tests for empty, nonempty, negative, and fractional cases."
+    },
+    "qa": {
+      "cost_usd": "0.00405150",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.01373200",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.02122450",
+  "uncertain_max_usd": "0"
+}
