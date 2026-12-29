@@ -1,0 +1,37 @@
+{
+  "approval_phrase_matched": true,
+  "branch": "main",
+  "budget_record": {
+    "app_commit": "21282560f307b108ebdf1145d01eaf91fb055f8f",
+    "app_dispatch_limit": "40",
+    "app_enabled": true,
+    "app_expires_at": "1796324410",
+    "app_version": "bonus-ai-cover-app-v1",
+    "dispatches": "7",
+    "limit_micro_usd": "2000000",
+    "reserved_micro_usd": "650000"
+  },
+  "dry_run": false,
+  "kind": "bonus_library_release_audit_v1",
+  "migrations": [],
+  "previous_audit_digest": "sha256:a4e92068f685b8aaacf35a75c694c4f5881728a915b7ef426bd0c752c10a11cf",
+  "previous_release": "21282560f307b108ebdf1145d01eaf91fb055f8f",
+  "reviewer_verdicts": [
+    {
+      "attempt": "bridge-card-bonus-count-001",
+      "verdict": "APPROVE"
+    }
+  ],
+  "sha": "b230a26ecc30107133af70d86f2f65a7f34af292",
+  "status": "RELEASED",
+  "steps": {
+    "activation": "UPSERTED",
+    "budget": "SET",
+    "deploy": {
+      "deployment": "dpl_FSMDd2aHpKwtnYskHEFx1SCbVwJe",
+      "status": "CREATED",
+      "url": "bonus-library-r8wy1ju95-tim-brydges-projects.vercel.app"
+    }
+  },
+  "timestamp": "2026-12-29T14:04:23.170412+00:00"
+}
