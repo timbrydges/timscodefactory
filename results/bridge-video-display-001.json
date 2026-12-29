@@ -1,0 +1,24 @@
+{
+  "attempt_id": "bridge-video-display-001",
+  "factory_commit": "5ad9a0358d9e48b87d9707ec52cc314737b78718",
+  "outcome": {
+    "entry_id": "bridge-video-display-001",
+    "result": {
+      "authoritative": false,
+      "decision_type": "read_files",
+      "release_authorized": false,
+      "status": "NEEDS_INPUT"
+    },
+    "status": "STOPPED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00499800",
+      "decision_type": "read_files",
+      "state": "COMPLETED",
+      "summary": ""
+    }
+  },
+  "total_cost_usd": "0.00499800",
+  "uncertain_max_usd": "0"
+}

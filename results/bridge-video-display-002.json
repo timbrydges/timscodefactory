@@ -1,0 +1,41 @@
+{
+  "attempt_id": "bridge-video-display-002",
+  "factory_commit": "5ad9a0358d9e48b87d9707ec52cc314737b78718",
+  "outcome": {
+    "entry_id": "bridge-video-display-002",
+    "result": {
+      "artifact_digest": "sha256:231aa31c4cf2af28f87df2de5725ac93cfe79d0c296c5d9fb6957be252d1c993",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:a4e0daa5dccf9b44261a6813d9fa3bf48a7573c5ec386125c5bbc6c5ad8d734a",
+      "review_input_digest": "sha256:9170c1d1f1c63ab8f8358f35d2827e01d57c4527a44e889a5d8c8abd327cdbb9",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:0fd29859de506d6c960f42b73db2e6e563256a214bce29d5deb939c372528019"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00964300",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Display a responsive, helper-validated YouTube embed on published bridge pages and add regression coverage."
+    },
+    "qa": {
+      "cost_usd": "0.01115250",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.04140400",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.06219950",
+  "uncertain_max_usd": "0"
+}
