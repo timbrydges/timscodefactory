@@ -1,0 +1,9 @@
+{
+  "approved_by": "tim_brydges",
+  "budget_usd": "24.00",
+  "feature_digest": "sha256:38acc70b58d9db39f11caa692a1720d6cbee0810971fb9f70796f841c6b64bda",
+  "feature_id": "bonus-library-bridge-video-display-plan",
+  "kind": "factory_plan_approval_v1",
+  "max_attempts_per_task": 2,
+  "repository": "timbrydges/bonus-library"
+}
