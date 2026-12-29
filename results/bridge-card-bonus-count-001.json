@@ -1,0 +1,41 @@
+{
+  "attempt_id": "bridge-card-bonus-count-001",
+  "factory_commit": "a8a558c0fa3ea653316e2d64cb50290f8fc89281",
+  "outcome": {
+    "entry_id": "bridge-card-bonus-count-001",
+    "result": {
+      "artifact_digest": "sha256:b2fc221f0e2801c6080dc6b9fa60527e78e4fc85363794fe3755c07e83f03950",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:bf196c534710f99a68636f6b62f94d32e1fe52fd515e684cd6824cb80a00b7d3",
+      "review_input_digest": "sha256:d765428f9753aab8b3aadbe126fab5805b4f5c3618b18af6b8442be02bd6b334",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:7bb3c32af31c068052000f3489d4475005d388fb3972ae6259c4acab4b021cc8"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01373000",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Label each card\u2019s owner-scoped bonus count and add regression coverage for per-page and zero counts."
+    },
+    "qa": {
+      "cost_usd": "0.02722350",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.10997200",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.15092550",
+  "uncertain_max_usd": "0"
+}
