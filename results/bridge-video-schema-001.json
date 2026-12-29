@@ -1,0 +1,41 @@
+{
+  "attempt_id": "bridge-video-schema-001",
+  "factory_commit": "c686c1bfbf59a6acbef4ae0242e39e49f8f5a7eb",
+  "outcome": {
+    "entry_id": "bridge-video-schema-001",
+    "result": {
+      "artifact_digest": "sha256:a459c22bd1b0fb539de547107d26bdf96b45d7eb24856f32710d434d8a997ffe",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:ddce3f2d137cbc5863c61f794d82b3d930b8ddb0d61f2ce3dde8f0d2a31a95ce",
+      "review_input_digest": "sha256:17d213a6bc18800a432bfbf0de6a233881f0cc233724bf96dcad63ff662a6f70",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:25b5b7b60b883268ad7df287e91f8849fa8057da91d49868d6545751dbebb106"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00673700",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add the specified YouTube URL migration and regression tests for its schema, grants, published output, and filters."
+    },
+    "qa": {
+      "cost_usd": "0.00590700",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.02048800",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.03313200",
+  "uncertain_max_usd": "0"
+}
