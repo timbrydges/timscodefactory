@@ -68,6 +68,17 @@ def advance(feature_id, repo, *, features=FEATURES, intake=INTAKE, fetch=True):
             waiting.append({'task': task_id(idea['idea_id'], feature['repository']), 'status': json.loads(record_path.read_bytes())['status']})
             continue
         idea = copy.deepcopy(idea)
+        # A task may read (never change) the source files its merged dependencies created,
+        # e.g. a helper module an editor task must call.
+        tasks_by_id = {t['idea_id']: t for t in plan['tasks']}
+        refs = list(idea.get('reference_paths', []))
+        for dependency in idea.get('depends_on', []):
+            for path in tasks_by_id.get(dependency, {}).get('allowed_paths', []):
+                if (path.startswith('src/') and path in sizes and path not in idea['allowed_paths']
+                        and path not in refs and len(refs) < 8):
+                    refs.append(path)
+        if refs:
+            idea['reference_paths'] = refs
         # Re-measure the files the task may change, at the pinned commit.
         idea['source_file_bytes'] = {p: sizes[p] for p in [*idea['allowed_paths'], *idea.get('reference_paths', [])]
                                      if p in sizes}

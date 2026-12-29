@@ -161,9 +161,11 @@ def materialize(mains, *, results, costs, attempt_cap, features=FEATURES, approv
                 if spent + cap > Decimal(approval['budget_usd']):
                     entry['held'].append({'task': task, 'reason': 'plan budget reached'})
                     continue
+                left = approval['max_attempts_per_task'] - len(_attempts(task, results))
                 approved = {**record, 'status': task_intake.APPROVED, 'approved_by': task_intake.OWNER,
                             'plan_approval': {'feature_id': feature['feature_id'],
-                                              'feature_digest': approval['feature_digest']}}
+                                              'feature_digest': approval['feature_digest'],
+                                              'attempts_left': left}}
                 task_intake.write_approved(approved, folder)
                 entry['written'].append(task)
                 spent += cap  # Tasks written together could all run in this run: count each cap.
