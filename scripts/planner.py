@@ -38,12 +38,19 @@ from factory_runtime import projects, task_intake  # noqa: E402
 DRAFT_CAP = Decimal('0.25')
 PLAN_BUDGET = '6.00'  # Two worst-case attempts (US$3.00 cap each); actual runs cost cents.
 PLAN_FIELDS = ('idea_id', 'objective', 'requirements', 'allowed_paths', 'builder_test', 'model', 'acceptance')
-IDEA = re.compile(r'Idea(?: for ([a-z0-9-]{3,40}))?:\s*(\S.*)', re.DOTALL | re.IGNORECASE)
+IDEA = re.compile(r'(Idea|Plan)(?: for ([a-z0-9-]{3,40}))?:\s*(\S.*)', re.DOTALL | re.IGNORECASE)
+PLAN_DRAFT_CAP = Decimal('0.75')  # One larger call drafts a whole plan (draft_idea.PLAN_* bounds).
+PER_TASK_BUDGET, MAX_PLAN_BUDGET = Decimal('6.00'), Decimal('30.00')
 INTAKE = ROOT / 'factory' / 'intake'
 
 
 def request_from_event(event):
-    """(project record, request text) for an owner `Idea ...:` comment, or raise ValueError."""
+    """(project record, request text) for an owner `Idea ...:` or `Plan ...:` comment."""
+    return command_from_event(event)[1:]
+
+
+def command_from_event(event):
+    """('idea' or 'plan', project record, request text) for an owner comment, or raise ValueError."""
     if event.get('action') != 'created':
         raise ValueError('only newly created comments count')
     comment = event.get('comment') or {}
@@ -55,14 +62,15 @@ def request_from_event(event):
     body = comment.get('body')
     match = IDEA.fullmatch(body.strip()) if type(body) is str else None
     if not match:
-        raise ValueError('start the comment with "Idea for <project>:" followed by the idea')
-    name = (match.group(1) or 'bonus-library').lower()
-    request = ' '.join(match.group(2).split())
+        raise ValueError('start the comment with "Idea for <project>:" or "Plan for <project>:"')
+    mode = match.group(1).lower()
+    name = (match.group(2) or 'bonus-library').lower()
+    request = ' '.join(match.group(3).split())
     from factory_runtime.idea_drafter import MAX_REQUEST_CHARS
     if len(request) > MAX_REQUEST_CHARS:
         raise ValueError(f'keep the idea under {MAX_REQUEST_CHARS} characters')
     try:
-        return projects.get(name), request
+        return mode, projects.get(name), request
     except ValueError:
         raise ValueError(f'unknown project {name}; registered: '
                          + ', '.join(sorted(projects.all_projects()))) from None
@@ -95,10 +103,24 @@ def model_draft(request, snapshot, activation):
         max_cost_usd=DRAFT_CAP, model=model))
 
 
+def model_plan_draft(goal, snapshot, activation, stamp):
+    """The real plan call: one bounded OpenAI request drafting 1-6 ordered tasks."""
+    import draft_idea
+    from factory_runtime import idea_drafter
+    from factory_runtime.provider_broker_service import ResolvedProviderTarget
+    model = 'gpt-6.1-terra'
+    return asyncio.run(idea_drafter.draft_plan(
+        goal, snapshot=snapshot, stamp=stamp,
+        invoker=draft_idea.invoker(model, activation['input_price'], activation['output_price'], 'plan_drafting'),
+        target=ResolvedProviderTarget('openai', model, 'development-pinned-v1'),
+        max_cost_usd=PLAN_DRAFT_CAP, model=model))
+
+
 def plan(event, *, clone, state_dir, runner_root, control, now=None, draft=None, snapshot=None,
-         git=subprocess.run, intake=INTAKE, ideas=None):
+         git=subprocess.run, intake=INTAKE, ideas=None, plan_draft=None):
     now = now or datetime.now(timezone.utc)
-    project, request = request_from_event(event)
+    mode, project, request = command_from_event(event)
+    cap = PLAN_DRAFT_CAP if mode == 'plan' else DRAFT_CAP
     activation = cloud_runner.read_cloud_activation(cloud_runner.ACTIVATION, now)
     if activation is None:
         return {'status': 'DISABLED', 'reason': 'the cloud activation record is missing or expired'}
@@ -109,8 +131,8 @@ def plan(event, *, clone, state_dir, runner_root, control, now=None, draft=None,
     ledger = state.load()
     today, _ = unattended.spent_today(root, now)
     month = cloud_runner.month_spent(ledger, now)
-    if (today + DRAFT_CAP > Decimal(activation['max_usd_per_day'])
-            or month + DRAFT_CAP > Decimal(activation['max_usd_per_month'])):
+    if (today + cap > Decimal(activation['max_usd_per_day'])
+            or month + cap > Decimal(activation['max_usd_per_month'])):
         return {'status': 'BUDGET_REACHED', 'reason': 'drafting would pass the daily or monthly cap'}
     if snapshot is None:
         from factory_runtime.repository_snapshot import read_repository_snapshot
@@ -118,16 +140,24 @@ def plan(event, *, clone, state_dir, runner_root, control, now=None, draft=None,
                      check=True).stdout.strip()
         snapshot = read_repository_snapshot(clone, repository=project['repository'], commit=commit)
     # Reserve the whole cap durably before the call; a failed push means nothing is called.
-    unattended.record_spend(root, now, DRAFT_CAP)
+    unattended.record_spend(root, now, cap)
     state.persist('Reserve planner drafting')
     try:
-        idea, cost = (draft or model_draft)(request, snapshot, activation)
+        if mode == 'plan':
+            drafted, cost = (plan_draft or model_plan_draft)(request, snapshot, activation,
+                                                             now.strftime('%Y%m%d%H%M%S'))
+        else:
+            drafted, cost = (draft or model_draft)(request, snapshot, activation)
     except Exception as error:  # noqa: BLE001 - the outcome of a paid call is unknown: keep the reservation.
         return {'status': 'DRAFT_FAILED', 'reason': f'{type(error).__name__}: {str(error)[:300]}',
-                'spent_usd_counted': str(DRAFT_CAP)}
-    cost = max(Decimal(str(cost)), Decimal(0)) if Decimal(str(cost)).is_finite() else DRAFT_CAP
-    unattended.record_spend(root, now, min(cost, DRAFT_CAP) - DRAFT_CAP)
+                'spent_usd_counted': str(cap)}
+    cost = max(Decimal(str(cost)), Decimal(0)) if Decimal(str(cost)).is_finite() else cap
+    unattended.record_spend(root, now, min(cost, cap) - cap)
     state.persist('Record planner drafting cost')
+    if mode == 'plan':
+        return write_plan(drafted, project=project, goal=request, cost=cost, snapshot=snapshot,
+                          intake=intake, ideas=ideas)
+    idea = drafted
     idea = dict(idea, idea_id=unique_idea_id(idea['idea_id'], project, intake))
     task_intake.draft(idea)  # The same intake rules a per-task draft must pass.
     task = projects.task_id_for(project['repository'], idea['idea_id'])
@@ -150,7 +180,83 @@ def plan(event, *, clone, state_dir, runner_root, control, now=None, draft=None,
             'approval_phrase': plan_approval.approval_phrase(feature)}
 
 
+def write_plan(drafted, *, project, goal, cost, snapshot, intake=INTAKE, ideas=None):
+    """Write a multi-task plan (feature file with budget); validated before anything is written."""
+    import plan_approval
+    from factory_runtime import task_plan
+    renamed, taken = {}, set()
+    for idea in drafted:
+        new = unique_idea_id(idea['idea_id'], project, intake)
+        while new in taken:  # Unique within the plan too.
+            new = unique_idea_id(new + '-b', project, intake)
+        renamed[idea['idea_id']] = new
+        taken.add(new)
+    plan_ideas = []
+    for idea in drafted:
+        idea = dict(idea, idea_id=renamed[idea['idea_id']])
+        if 'depends_on' in idea:
+            unknown = [d for d in idea['depends_on'] if d not in renamed]
+            if unknown:
+                raise ValueError(f'task {idea["idea_id"]} depends on unknown task {unknown[0]}')
+            idea['depends_on'] = [renamed[d] for d in idea['depends_on']]
+        plan_ideas.append(idea)
+    budget = min(PER_TASK_BUDGET * len(plan_ideas), MAX_PLAN_BUDGET)
+    feature_id = unique_idea_id(plan_ideas[-1]['idea_id'] + '-plan', project, intake)
+    feature_id = projects.task_id_for(project['repository'], feature_id)
+    feature = {'feature_id': feature_id, 'repository': project['repository'], 'budget_usd': f'{budget:.2f}',
+               'max_attempts_per_task': 2, 'ideas': plan_ideas}
+    plan_approval.validate_plan(feature)
+    order = task_plan.plan({k: feature[k] for k in ('feature_id', 'repository', 'ideas')})['order']
+    folder = Path(ideas or Path(intake) / 'ideas'); folder.mkdir(parents=True, exist_ok=True)
+    with (folder / f'{feature_id}.json').open('x') as handle:
+        handle.write(json.dumps({'owner_request': goal, 'repository': project['repository'],
+                                 'target_commit': snapshot.commit, 'ideas': plan_ideas},
+                                indent=2, ensure_ascii=False) + '\n')
+    (Path(intake) / 'features').mkdir(parents=True, exist_ok=True)
+    with (Path(intake) / 'features' / f'{feature_id}.json').open('x') as handle:
+        handle.write(json.dumps(feature, indent=2, ensure_ascii=False) + '\n')
+    by_id = {i['idea_id']: i for i in plan_ideas}
+    tasks = [{'task': projects.task_id_for(project['repository'], t), 'objective': by_id[t]['objective'],
+              'requirements': by_id[t]['requirements'], 'allowed_paths': by_id[t]['allowed_paths'],
+              'depends_on': by_id[t].get('depends_on', []),
+              **({'migration': next(iter(by_id[t]['reference_files'].items()))}
+                 if by_id[t].get('schema_migration') else {})}
+             for t in order if t in by_id]
+    return {'status': 'DRAFTED', 'project': project['name'], 'task': feature_id, 'cost_usd': str(cost),
+            'objective': goal, 'tasks': tasks, 'budget_usd': feature['budget_usd'],
+            'approval_phrase': plan_approval.approval_phrase(feature)}
+
+
 def pull_request_body(result, comment_url):
+    if 'tasks' in result:
+        return plan_request_body(result, comment_url)
+    return idea_request_body(result, comment_url)
+
+
+def plan_request_body(result, comment_url):
+    lines = [f"The Planner drafted this {len(result['tasks'])}-task plan from [your goal]({comment_url}); "
+             f"nothing is approved, built or spent beyond the drafting call (US${result['cost_usd']}).", '',
+             f"**Goal:** {result['objective']}", '']
+    for number, task in enumerate(result['tasks'], 1):
+        after = f" (after {', '.join(task['depends_on'])})" if task['depends_on'] else ''
+        lines += [f"### {number}. `{task['task']}`{after}", '', task['objective'], '',
+                  *(f'- {r}' for r in task['requirements']), '',
+                  'Files: ' + ', '.join(f'`{p}`' for p in task['allowed_paths']), '']
+        if 'migration' in task:
+            path, sql = task['migration']
+            lines += [f'**Database change** (`{path}`). The Factory never touches your database: once this '
+                      'task merges, run this SQL in Supabase (SQL Editor) before you release.', '',
+                      '```sql', sql.rstrip('\n'), '```', '']
+    lines += [f"**Plan budget:** US${result['budget_usd']} in all, at most 2 attempts per task, inside the daily "
+              'and monthly caps. Tasks run in the order shown as each one merges.', '',
+              'To approve the whole plan, comment this phrase on this pull request, exactly as written:', '',
+              '```', result['approval_phrase'], '```', '',
+              'The Factory then merges this pull request and builds, reviews, tests and merges each task on its '
+              'own when every gate passes. To drop it, close this pull request.']
+    return '\n'.join(lines)
+
+
+def idea_request_body(result, comment_url):
     lines = [f"The Planner drafted this task from [your idea]({comment_url}); nothing is approved, built "
              f"or spent beyond the drafting call (US${result['cost_usd']}).", '',
              f"**{result['task']}**: {result['objective']}", '', '**Requirements**', '',
@@ -160,7 +266,7 @@ def pull_request_body(result, comment_url):
              'monthly caps.', '',
              'To approve it, comment this phrase on this pull request, exactly as written:', '',
              '```', result['approval_phrase'], '```', '',
-             'Then merge this pull request. The Factory builds, reviews, tests and merges it on its own '
+             'The Factory then merges this pull request and builds, reviews, tests and merges it on its own '
              'when every gate passes. To drop it, close this pull request.']
     return '\n'.join(lines)
 

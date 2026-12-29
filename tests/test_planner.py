@@ -141,3 +141,88 @@ class PlanTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PlanCommandTests(PlanTests):
+    SQL = 'alter table public.bridge_pages add column if not exists youtube_url text;\n'
+
+    def plan_draft(self, goal, snapshot, activation, stamp):
+        from factory_runtime import idea_drafter
+        self.calls.append(json.loads((self.state / 'unattended-ledger.json').read_text()))
+        decision = {'ideas': [
+            {'idea_id': 'video-column', 'objective': 'Add the video column', 'depends_on': [],
+             'requirements': ['Add the migration'], 'allowed_paths': ['tests/video-column.test.mjs'],
+             'builder_test': 'tests/video-column.test.mjs', 'migration_name': 'bridge_video',
+             'migration_sql': self.SQL,
+             'acceptance': [{'type': 'source_contains', 'path': 'tests/video-column.test.mjs', 'text': 'youtube_url'}]},
+            {'idea_id': 'video-link', 'objective': 'Validate a video link', 'depends_on': ['video-column'],
+             'requirements': ['Export videoId from src/video.mjs'], 'migration_name': '', 'migration_sql': '',
+             'allowed_paths': ['src/video.mjs', 'tests/video-link.test.mjs'], 'builder_test': 'tests/video-link.test.mjs',
+             'acceptance': [{'type': 'exports', 'module': 'src/video.mjs', 'names': ['videoId']}]}]}
+        return idea_drafter.ideas_from_plan(decision, stamp=stamp, model='gpt-6.1-terra'), Decimal('0.03')
+
+    def test_plan_command_drafts_ordered_tasks_with_an_exact_migration(self):
+        result = self.go(body='Plan for factory-test-app: let users add a video link', draft=None)
+        self.assertEqual(result['status'], 'DRAFTED')
+        self.assertEqual(self.calls, [{'2026-12-27': '0.75'}])  # The plan cap is reserved first.
+        self.assertEqual([t['task'] for t in result['tasks']],
+                         ['factory-test-app-video-column', 'factory-test-app-video-link'])
+        self.assertEqual(result['tasks'][1]['depends_on'], ['video-column'])
+        path, sql = result['tasks'][0]['migration']
+        self.assertEqual((path, sql), ('supabase/migrations/20261227120000_bridge_video.sql', self.SQL))
+        feature = json.loads((self.intake / 'features' / f"{result['task']}.json").read_text())
+        self.assertEqual((feature['budget_usd'], len(feature['ideas'])), ('12.00', 2))
+        self.assertTrue(feature['ideas'][0]['schema_migration'])
+        import plan_approval
+        self.assertEqual(result['approval_phrase'], plan_approval.approval_phrase(feature))
+        body = planner.pull_request_body(result, 'https://example/comment')
+        self.assertIn('```sql', body)
+        self.assertIn('run this SQL in Supabase', body)
+        self.assertIn(result['approval_phrase'], body)
+
+    def go(self, body='Idea for factory-test-app: word lengths', control=None, git=None, draft=None):
+        if body.startswith('Plan'):
+            return planner.plan(event(body), clone='unused', state_dir=self.state, runner_root=self.root,
+                                control=control, now=NOW, plan_draft=self.plan_draft, snapshot=self.snapshot,
+                                git=git or Git(), intake=self.intake)
+        return super().go(body, control, git, draft)
+
+    def test_unsafe_plans_are_rejected(self):
+        from factory_runtime import idea_drafter
+        from factory_state.model import StateError
+        base = {'idea_id': 'x-step', 'objective': 'o', 'requirements': ['r'], 'allowed_paths': ['tests/x.test.mjs'],
+                'builder_test': 'tests/x.test.mjs', 'depends_on': [], 'acceptance': []}
+        for bad in ({'ideas': [dict(base, migration_name='m', migration_sql='drop table public.bridge_pages;')]},
+                    {'ideas': [dict(base, migration_name='', migration_sql=''),
+                               dict(base, idea_id='y-step', migration_name='late', migration_sql='select 1;')]},
+                    {'ideas': [dict(base, migration_name='', migration_sql='', allowed_paths=['supabase/x.sql'])]},
+                    {'ideas': [dict(base, migration_name='', migration_sql='')] * 2},
+                    {'ideas': []}):
+            with self.subTest(bad), self.assertRaises(StateError):
+                idea_drafter.ideas_from_plan(bad, stamp='20261227120000')
+
+    def test_plan_comments_parse(self):
+        mode, project, goal = planner.command_from_event(event('Plan: add a video link'))
+        self.assertEqual((mode, project['name'], goal), ('plan', 'bonus-library', 'add a video link'))
+        text = (ROOT / '.github' / 'workflows' / 'factory-planner.yml').read_text()
+        self.assertIn("startsWith(github.event.comment.body, 'Plan for ')", text)
+
+
+class PlanDraftingProviderTests(unittest.TestCase):
+    def test_plan_workload_schema_turn_and_invoker(self):
+        from factory_runtime.openai_provider import OpenAIProviderPolicy, _decision_schema, _instructions
+        from factory_runtime import idea_drafter
+        schema = _decision_schema('plan_drafting')
+        step = schema['properties']['ideas']['items']
+        self.assertTrue({'depends_on', 'migration_name', 'migration_sql'} <= set(step['required']))
+        self.assertIn('owner reviews the plan', _instructions('plan_drafting'))
+        OpenAIProviderPolicy(live_enabled=False, workload='plan_drafting')
+        snapshot = RepositorySnapshot('timbrydges/bonus-library', 'a' * 40, (
+            RepositoryFile('supabase/migrations/20261130000000_a.sql', b'create table public.bridge_pages ();\n', False),
+            RepositoryFile('src/lib/x.ts', b'export {};\n', False)))
+        turn = idea_drafter.plan_drafting_turn('add a video link', snapshot)
+        self.assertEqual(turn['kind'], 'factory_plan_drafting_v1')
+        self.assertEqual(turn['migrations'][0]['path'], 'supabase/migrations/20261130000000_a.sql')
+        import draft_idea
+        planned = draft_idea.invoker('gpt-6.1-terra', '1.00', '5.00', 'plan_drafting')
+        self.assertEqual((planned.policy.workload, planned.policy.max_output_tokens), ('plan_drafting', 16000))
