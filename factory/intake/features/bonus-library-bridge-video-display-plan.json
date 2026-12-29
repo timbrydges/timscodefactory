@@ -1,0 +1,167 @@
+{
+  "feature_id": "bonus-library-bridge-video-display-plan",
+  "repository": "timbrydges/bonus-library",
+  "budget_usd": "24.00",
+  "max_attempts_per_task": 2,
+  "ideas": [
+    {
+      "idea_id": "bridge-video-schema",
+      "objective": "Persist an optional YouTube link and expose it on published bridge pages.",
+      "requirements": [
+        "Add the idempotent migration specified in migration_sql without changing existing row-level security or exposing tokens.",
+        "In tests/bridge-video-schema.test.mjs, check the migration SQL text for the default, column grants, and inclusion of youtube_url in published_bridge_page; check that the existing published-page filters remain present."
+      ],
+      "allowed_paths": [
+        "supabase/migrations/20261229004725_bridge_youtube_video.sql",
+        "tests/bridge-video-schema.test.mjs"
+      ],
+      "builder_test": "tests/bridge-video-schema.test.mjs",
+      "acceptance": [
+        {
+          "path": "tests/bridge-video-schema.test.mjs",
+          "text": "published_bridge_page",
+          "type": "source_contains"
+        },
+        {
+          "path": "tests/bridge-video-schema.test.mjs",
+          "text": "youtube_url",
+          "type": "source_contains"
+        }
+      ],
+      "model": "gpt-6.1-terra",
+      "schema_migration": true,
+      "reference_files": {
+        "supabase/migrations/20261229004725_bridge_youtube_video.sql": "alter table public.bridge_pages add column if not exists youtube_url text not null default '';\ngrant insert (youtube_url) on public.bridge_pages to authenticated;\ngrant update (youtube_url) on public.bridge_pages to authenticated;\n\ncreate or replace function public.published_bridge_page(p_slug text)\nreturns jsonb\nlanguage sql\nstable\nsecurity definer\nset search_path = ''\nas $$\n  select jsonb_build_object(\n    'slug', p.slug,\n    'network', p.network,\n    'product_name', p.product_name,\n    'affiliate_url', p.affiliate_url,\n    'headline', p.headline,\n    'body', p.body,\n    'youtube_url', p.youtube_url,\n    'bonuses', coalesce((\n      select jsonb_agg(jsonb_build_object(\n          'title', i.title,\n          'description', i.description,\n          'cover_object_path', i.cover_object_path)\n        order by b.position, i.title)\n      from public.bridge_page_bonuses b\n      join public.library_items i on i.id = b.item_id and i.owner_id = p.owner_id\n      where b.page_id = p.id and i.status = 'approved' and i.archived_at is null\n    ), '[]'::jsonb))\n  from public.bridge_pages p\n  where p.slug = p_slug and p.published\n$$;\n"
+      }
+    },
+    {
+      "idea_id": "youtube-video-helper",
+      "objective": "Safely convert supported YouTube links into embed URLs.",
+      "requirements": [
+        "Export youtubeEmbedUrl from src/lib/youtube-video.ts; return null for empty or invalid input.",
+        "Accept HTTPS YouTube watch URLs and youtu.be links only on exact recognized YouTube hosts, with an 11-character video ID containing only letters, digits, underscores or hyphens.",
+        "Return a canonical https://www.youtube-nocookie.com/embed/ URL without forwarding query parameters; reject malformed URLs, credentials and non-HTTPS URLs.",
+        "Cover supported links, invalid IDs, deceptive hosts and unsupported schemes in tests/youtube-video.test.mjs."
+      ],
+      "allowed_paths": [
+        "src/lib/youtube-video.ts",
+        "tests/youtube-video.test.mjs"
+      ],
+      "builder_test": "tests/youtube-video.test.mjs",
+      "acceptance": [
+        {
+          "module": "src/lib/youtube-video.ts",
+          "names": [
+            "youtubeEmbedUrl"
+          ],
+          "type": "exports"
+        },
+        {
+          "function": "youtubeEmbedUrl",
+          "module": "src/lib/youtube-video.ts",
+          "type": "returns",
+          "args": [
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+          ],
+          "expect": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"
+        },
+        {
+          "function": "youtubeEmbedUrl",
+          "module": "src/lib/youtube-video.ts",
+          "type": "returns",
+          "args": [
+            "https://youtu.be/dQw4w9WgXcQ"
+          ],
+          "expect": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"
+        },
+        {
+          "function": "youtubeEmbedUrl",
+          "module": "src/lib/youtube-video.ts",
+          "type": "returns",
+          "args": [
+            "https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ"
+          ],
+          "expect": null
+        }
+      ],
+      "model": "gpt-6.1-terra"
+    },
+    {
+      "idea_id": "bridge-video-editor",
+      "objective": "Let owners add, edit or remove a YouTube link on a bridge page.",
+      "requirements": [
+        "In src/app/dashboard/bridge-page-editor.tsx, add an optional field labeled exactly 'YouTube video URL', populated from youtube_url and included when creating or updating a page.",
+        "Use youtubeEmbedUrl to reject nonempty invalid links with a visible validation error; allow an empty value to remove the video.",
+        "Update src/lib/bridge-page.ts and src/app/dashboard/page.tsx as needed so existing saved youtube_url values reach the editor and persist through its existing save flow.",
+        "Test creation, editing, removal and invalid-link handling in tests/bridge-video-editor.test.mjs."
+      ],
+      "allowed_paths": [
+        "src/app/dashboard/bridge-page-editor.tsx",
+        "src/app/dashboard/page.tsx",
+        "src/lib/bridge-page.ts",
+        "tests/bridge-video-editor.test.mjs"
+      ],
+      "builder_test": "tests/bridge-video-editor.test.mjs",
+      "acceptance": [
+        {
+          "path": "src/app/dashboard/bridge-page-editor.tsx",
+          "text": "youtube_url",
+          "type": "source_contains"
+        },
+        {
+          "path": "src/app/dashboard/bridge-page-editor.tsx",
+          "text": "YouTube video URL",
+          "type": "source_contains"
+        },
+        {
+          "path": "src/app/dashboard/bridge-page-editor.tsx",
+          "text": "youtubeEmbedUrl",
+          "type": "source_contains"
+        }
+      ],
+      "model": "gpt-6.1-terra",
+      "depends_on": [
+        "bridge-video-schema",
+        "youtube-video-helper"
+      ]
+    },
+    {
+      "idea_id": "bridge-video-display",
+      "objective": "Show the optional video on published bridge pages.",
+      "requirements": [
+        "In src/app/b/[slug]/page.tsx, derive the iframe source from published youtube_url using youtubeEmbedUrl, never directly from stored input.",
+        "Render a responsive iframe titled exactly 'YouTube video' only when the helper returns a valid embed URL; omit it for missing or invalid values.",
+        "Use src/app/buyer-pages.css for responsive video sizing without disrupting existing page content.",
+        "Test valid, absent and invalid video URLs in tests/bridge-video-public.test.mjs."
+      ],
+      "allowed_paths": [
+        "src/app/b/[slug]/page.tsx",
+        "src/app/buyer-pages.css",
+        "tests/bridge-video-public.test.mjs"
+      ],
+      "builder_test": "tests/bridge-video-public.test.mjs",
+      "acceptance": [
+        {
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "youtubeEmbedUrl",
+          "type": "source_contains"
+        },
+        {
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "youtube_url",
+          "type": "source_contains"
+        },
+        {
+          "path": "src/app/b/[slug]/page.tsx",
+          "text": "YouTube video",
+          "type": "source_contains"
+        }
+      ],
+      "model": "gpt-6.1-terra",
+      "depends_on": [
+        "bridge-video-schema",
+        "youtube-video-helper"
+      ]
+    }
+  ]
+}
