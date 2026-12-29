@@ -7,6 +7,8 @@ by development attempts. The image holds dependencies only; repository source is
 mounted per attempt. Building needs network access once; attempts run offline.
 """
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -51,6 +53,35 @@ def build(*, commit, base, workdir, runner=run, out=print):
     return {'tag': tag, 'image_id': image_id}
 
 
+def build_project(*, name, clone, base, images, workdir, runner=run, out=print):
+    """A project's dependency image from its own main clone: tag by the lockfile's SHA-256.
+
+    Records ``{name: tag}`` in ``images`` (the runner root's check-images.json)."""
+    if not re.fullmatch(r'[a-z][a-z0-9-]{1,38}[a-z0-9]', name) or not re.fullmatch(r'[^\s@]+@sha256:[0-9a-f]{64}', base):
+        raise ValueError('project name and digest-pinned base image required')
+    source, context = Path(clone), Path(workdir)/'context'
+    context.mkdir()
+    for file in ('package.json', 'package-lock.json'):
+        path = source/file
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f'{name}: {file} is required (npm ci needs a lockfile)')
+        (context/file).write_bytes(path.read_bytes())
+    lock = hashlib.sha256((context/'package-lock.json').read_bytes()).hexdigest()
+    (context/'Dockerfile').write_text(DOCKERFILE.format(base=base), encoding='utf-8')
+    tag = f'factory-checks-{name}:{lock[:12]}'
+    out(f'Building {tag} from {name} main (installs npm dependencies offline-ready)...')
+    runner(['docker', 'build', '--pull=false', '-t', tag, str(context)])
+    image_id = runner(['docker', 'image', 'inspect', tag, '--format', '{{.Id}}']).strip()
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}', image_id):
+        raise ValueError('Docker did not report a content-addressed image ID')
+    path = Path(images)
+    known = json.loads(path.read_text()) if path.is_file() else {}
+    known[name] = tag
+    path.write_text(json.dumps(known, indent=2, sort_keys=True) + '\n')
+    out(f'Built {tag} = {image_id}')
+    return {'tag': tag, 'image_id': image_id}
+
+
 def build_node(*, base, workdir, runner=run, out=print):
     if not re.fullmatch(r'[^\s@]+@sha256:[0-9a-f]{64}', base):
         raise ValueError('digest-pinned base image required')
@@ -72,11 +103,19 @@ def main(argv=None, runner=run):
     parser.add_argument('--commit', default=PINNED_COMMIT)
     parser.add_argument('--base', default=PINNED_BASE)
     parser.add_argument('--profile', choices=('nextjs-typescript', 'node-test'), default='nextjs-typescript')
+    parser.add_argument('--project', help="build this project's image from --clone (its main)")
+    parser.add_argument('--clone')
+    parser.add_argument('--images', help="the runner root's check-images.json")
     args = parser.parse_args(argv)
     if not args.owner_authorized:
         parser.error('explicit owner authorization required')
     with tempfile.TemporaryDirectory(prefix='factory-image-') as workdir:
-        if args.profile == 'node-test':
+        if args.project:
+            if not (args.clone and args.images):
+                parser.error('--project needs --clone and --images')
+            build_project(name=args.project, clone=args.clone, base=args.base, images=args.images,
+                          workdir=workdir, runner=runner)
+        elif args.profile == 'node-test':
             build_node(base=args.base, workdir=workdir, runner=runner)
         else:
             build(commit=args.commit, base=args.base, workdir=workdir, runner=runner)
