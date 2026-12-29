@@ -1,0 +1,71 @@
+{
+  "feature_id": "factory-test-app-capitalize-words",
+  "repository": "timbrydges/factory-test-app",
+  "budget_usd": "6.00",
+  "max_attempts_per_task": 2,
+  "ideas": [
+    {
+      "idea_id": "capitalize-words",
+      "objective": "Add a function that capitalizes the first letter of each word.",
+      "requirements": [
+        "Create src/capitalize-words.mjs exporting the pure function capitalizeWords(text).",
+        "Treat each contiguous sequence of ASCII letters as a word; uppercase its first letter and leave all other characters unchanged.",
+        "Re-export capitalizeWords from src/text.mjs using the exact statement \"export { capitalizeWords } from './capitalize-words.mjs';\".",
+        "Add tests/capitalize-words.test.mjs covering multiple words, punctuation, whitespace, existing uppercase letters, and an empty string."
+      ],
+      "allowed_paths": [
+        "src/capitalize-words.mjs",
+        "src/text.mjs",
+        "tests/capitalize-words.test.mjs"
+      ],
+      "builder_test": "tests/capitalize-words.test.mjs",
+      "model": "gpt-6.1-terra",
+      "acceptance": [
+        {
+          "module": "src/capitalize-words.mjs",
+          "names": [
+            "capitalizeWords"
+          ],
+          "type": "exports"
+        },
+        {
+          "function": "capitalizeWords",
+          "module": "src/capitalize-words.mjs",
+          "type": "returns",
+          "args": [
+            "hello world"
+          ],
+          "expect": "Hello World"
+        },
+        {
+          "function": "capitalizeWords",
+          "module": "src/capitalize-words.mjs",
+          "type": "returns",
+          "args": [
+            "hello,  wORLD!\tfoo-bar"
+          ],
+          "expect": "Hello,  WORLD!\tFoo-Bar"
+        },
+        {
+          "function": "capitalizeWords",
+          "module": "src/capitalize-words.mjs",
+          "type": "returns",
+          "args": [
+            ""
+          ],
+          "expect": ""
+        },
+        {
+          "path": "src/text.mjs",
+          "text": "export { capitalizeWords } from './capitalize-words.mjs';",
+          "type": "source_contains"
+        },
+        {
+          "path": "tests/capitalize-words.test.mjs",
+          "text": "capitalizeWords",
+          "type": "source_contains"
+        }
+      ]
+    }
+  ]
+}
