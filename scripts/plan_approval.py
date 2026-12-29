@@ -141,8 +141,14 @@ def materialize(mains, *, results, costs, attempt_cap, features=FEATURES, approv
             # Draft into scratch: nothing here is an owner-visible pending record.
             (Path(scratch) / 'features').mkdir()
             (Path(scratch) / 'features' / f"{feature['feature_id']}.json").write_text(json.dumps(feature))
-            advanced = feature_pipeline.advance(feature['feature_id'], mains[repository],
-                                                features=Path(scratch) / 'features', intake=scratch, fetch=False)
+            try:
+                advanced = feature_pipeline.advance(feature['feature_id'], mains[repository],
+                                                    features=Path(scratch) / 'features', intake=scratch,
+                                                    fetch=False)
+            except ValueError as error:  # PlanError included.
+                # One plan that can't be drafted holds only itself, never the other plans.
+                entry['held'].append({'reason': f'plan cannot be drafted: {str(error)[:200]}'})
+                continue
             tasks = [feature_pipeline.task_id(t, repository) for t in advanced['order']]
             spent = plan_spent(tasks, costs)
             entry['spent_usd'] = str(spent)

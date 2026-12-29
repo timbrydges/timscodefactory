@@ -53,7 +53,10 @@ def advance(feature_id, repo, *, features=FEATURES, intake=INTAKE, fetch=True):
     manifest = snapshot_manifest_digest(snapshot)
     sizes = {f.path: len(f.content) for f in snapshot.files}
     feature = copy.deepcopy(feature)
+    paths = set(sizes)
     for raw in feature['ideas']:
+        if task_intake.acceptance_path(task_id(raw['idea_id'], feature['repository'])) in paths:
+            continue  # Merged: never drafted again, so today's (grown) files must not resize it.
         # Size the plan from the files on main: an existing large file must pick the
         # large input class (or a split), not the 4 KB new-file guess.
         raw['source_file_bytes'] = {p: sizes[p] for p in [*raw['allowed_paths'], *raw.get('reference_paths', [])]

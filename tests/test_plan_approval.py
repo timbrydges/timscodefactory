@@ -142,6 +142,24 @@ class PlanTests(unittest.TestCase):
         (folder / 'intake.json').write_text(json.dumps(record))
         self.assertEqual(runner.plan_attempts_left(folder / 'intake.json'), 0)
 
+    def test_a_merged_task_whose_files_grew_does_not_break_the_plan(self):
+        self.approve()
+        (self.clone / 'src').mkdir(exist_ok=True)
+        (self.clone / 'src' / 'upper.mjs').write_text('x' * 200_000)  # Far past any input class.
+        path = self.clone / task_intake.acceptance_path('factory-test-app-upper-words')
+        path.parent.mkdir(parents=True); path.write_text('// merged\n')
+        self.commit_main()
+        self.assertEqual(self.materialize()[0]['written'], ['factory-test-app-lower-words'])
+
+    def test_a_plan_that_cannot_be_drafted_is_held_alone(self):
+        self.approve()
+        (self.clone / 'src').mkdir(exist_ok=True)
+        (self.clone / 'src' / 'upper.mjs').write_text('x' * 200_000)  # Not merged: cannot be sized.
+        self.commit_main()
+        report = self.materialize()
+        self.assertEqual(report[0]['written'], [])
+        self.assertTrue(report[0]['held'][0]['reason'].startswith('plan cannot be drafted: '))
+
     def test_budget_and_attempt_limits_hold_tasks_for_the_owner(self):
         self.approve()
         report = self.materialize(costs={'factory-test-app-upper-words-001': Decimal('3.50')},
