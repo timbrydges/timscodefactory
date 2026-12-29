@@ -186,7 +186,9 @@ class AutoMergeTests(unittest.TestCase):
         bonus = FakeGitHub(pulls=[])
         class Router:
             def for_repository(self, repository):
-                return {'timbrydges/bonus-library': bonus, 'timbrydges/factory-test-app': test_app}[repository]
+                # Any other registered project has no pull requests here.
+                return {'timbrydges/bonus-library': bonus, 'timbrydges/factory-test-app': test_app}.get(
+                    repository, FakeGitHub(pulls=[]))
         report = am.run(Router(), state_dir=self.state, activation=self.activation, control={'paused': False},
                         sleep=lambda s: None)
         [entry] = report['pull_requests']
