@@ -1,0 +1,24 @@
+{
+  "attempt_id": "bridge-video-editor-003",
+  "factory_commit": "b587b903ba09ccf2e2a027aca34b2f5f3fdc9acc",
+  "outcome": {
+    "entry_id": "bridge-video-editor-003",
+    "result": {
+      "authoritative": false,
+      "decision_type": "escalate",
+      "release_authorized": false,
+      "status": "NEEDS_INPUT"
+    },
+    "status": "STOPPED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.01005400",
+      "decision_type": "escalate",
+      "state": "COMPLETED",
+      "summary": "The supplied files do not identify the youtubeEmbedUrl module or its signature, and that dependency is outside the permitted read paths. Its location and contract are needed to implement and test validation safely."
+    }
+  },
+  "total_cost_usd": "0.01005400",
+  "uncertain_max_usd": "0"
+}
