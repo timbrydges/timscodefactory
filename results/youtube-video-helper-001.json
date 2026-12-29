@@ -1,0 +1,41 @@
+{
+  "attempt_id": "youtube-video-helper-001",
+  "factory_commit": "c686c1bfbf59a6acbef4ae0242e39e49f8f5a7eb",
+  "outcome": {
+    "entry_id": "youtube-video-helper-001",
+    "result": {
+      "artifact_digest": "sha256:0a9424cec715ec5f0ebcefa42f6955ab20dc7520a988eb7429a71c0dc5a96dff",
+      "authoritative": false,
+      "progression_authorized": false,
+      "release_authorized": false,
+      "review_decision_digest": "sha256:ba44988c78318e26082d93f03510262c1494c4924d6f15633948ecf6b5461e43",
+      "review_input_digest": "sha256:c6dd92cf7c1f8fe55d074b6758f0e1eb1c1c36b639b599e49fe2d09844f190ee",
+      "status": "REVIEW_ACCEPTED",
+      "workspace_digest": "sha256:2a74bc059e982504c3be8d85a3d1268998e0d951158a75170eab91a23ac07e51"
+    },
+    "status": "TICK_COMPLETED"
+  },
+  "stages": {
+    "builder": {
+      "cost_usd": "0.00748600",
+      "decision_type": "apply_edits",
+      "state": "COMPLETED",
+      "summary": "Add a strict YouTube link-to-embed helper and regression tests for supported and rejected inputs."
+    },
+    "qa": {
+      "cost_usd": "0.00547950",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    },
+    "reviewer": {
+      "cost_usd": "0.02018400",
+      "findings": [],
+      "state": "COMPLETED",
+      "verdict": "APPROVE"
+    }
+  },
+  "tests": "TESTS_PASSED_REVIEW_REQUIRED",
+  "total_cost_usd": "0.03314950",
+  "uncertain_max_usd": "0"
+}
